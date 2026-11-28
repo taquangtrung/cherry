@@ -99,7 +99,9 @@ pub trait Highlighter: fmt::Debug + Send {
     /// [`Editor::tick`](crate::Editor::tick) for the lines in sight of each
     /// view, with [`EditorOptions::highlight_budget`](crate::EditorOptions::highlight_budget)
     /// lines, until it is [`Preparation::Ready`], and again after the text
-    /// changes or the view scrolls. The default has nothing to prepare: a
+    /// changes or the view scrolls; right after a change too, for the chars
+    /// it touched, so the frame drawn after a key has them. The default has
+    /// nothing to prepare: a
     /// highlighter whose spans come from a tree it keeps up to date in
     /// [`Highlighter::edit`].
     fn prepare(&mut self, document: &Document, range: Range<usize>, lines: usize) -> Preparation {
@@ -372,10 +374,14 @@ mod tests {
         assert_eq!(harness.editor.deadline(), None, "ready: no more ticks");
         assert!(!harness.wait(), "nothing left to repaint for");
         harness.keys("r 9");
+        assert_eq!(colored(&harness), 1, "the edited line, before any tick");
         assert!(
             harness.editor.deadline().is_some(),
-            "an edit wants the lines again"
+            "an edit wants the lines below again"
         );
+        harness.wait();
+        harness.wait();
+        assert_eq!(colored(&harness), 5);
     }
 
     #[test]

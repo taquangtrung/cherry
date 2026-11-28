@@ -115,10 +115,7 @@ impl Editor {
         for anchors in &mut open.line_anchors {
             anchors.map(&changes);
         }
-        if let Some(highlighter) = &mut open.highlighter {
-            highlighter.edit(&changes, &open.document);
-            open.highlight_version += 1;
-        }
+        open.highlight_changes(&changes, self.options.highlight_budget);
         for other in self.views.values_mut() {
             if other.document() == document_id {
                 other.set_selection(changes.map_selection(other.selection()));
@@ -247,10 +244,7 @@ impl Editor {
         for anchors in &mut open.line_anchors {
             anchors.map(&walked.changes);
         }
-        if let Some(highlighter) = &mut open.highlighter {
-            highlighter.edit(&walked.changes, &open.document);
-            open.highlight_version += 1;
-        }
+        open.highlight_changes(&walked.changes, self.options.highlight_budget);
         let text_before_step = before
             .as_ref()
             .filter(|_| is_redo)

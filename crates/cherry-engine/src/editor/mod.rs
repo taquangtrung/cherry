@@ -76,6 +76,7 @@ use super::repeat::RecordedChange;
 use super::request::{HostRequest, NoticeLevel, NoticeRequest};
 use super::search::{CompiledPattern, LastSearch};
 use super::substitute::Substitution;
+use super::transaction::{Assoc, ChangeSet};
 use super::view::{Mode, View};
 
 use self::fields::join_lines;
@@ -301,6 +302,28 @@ struct OpenDocument {
     read_only: bool,
     /// The revision of the history the host last saved, or opened.
     saved_revision: u64,
+}
+
+// ========================================================================
+// OpenDocument Implementations
+// ========================================================================
+
+impl OpenDocument {
+    /// Tells the highlighter of `changes`, just made, and has it prepare
+    /// the lines they touched, up to `budget` of them, so the frame drawn
+    /// after a key colors the line typed on rather than drawing it plain
+    /// until the next [`Editor::tick`]. The lines below wait for the tick.
+    fn highlight_changes(&mut self, changes: &ChangeSet, budget: usize) {
+        let Some(highlighter) = &mut self.highlighter else {
+            return;
+        };
+        highlighter.edit(changes, &self.document);
+        self.highlight_version += 1;
+        if let Some(range) = changes.changed_range() {
+            let end = changes.map_position(range.end, Assoc::After);
+            highlighter.prepare(&self.document, range.start..end, budget);
+        }
+    }
 }
 
 // ========================================================================
