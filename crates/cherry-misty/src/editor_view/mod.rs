@@ -71,9 +71,12 @@ use cherry_engine::{
     ClickCounter, Clipboard, ClipboardSelection, Editor, Handled, HostRequest, ScrollOffset,
     Surface, ViewId,
 };
-use misty::{CellMetrics, ClipboardKind, EventCx, Font, Frame, Input, Mods, Outcome, Point, Preedit, Rect, Rgb, SmoothScroll, SystemClipboard, Theme, Widget};
 use misty::grid::{Attributes, CellBuffer};
 use misty::widgets::Tooltip;
+use misty::{
+    CellMetrics, ClipboardKind, EventCx, Font, Frame, Input, Mods, Point, Preedit, Rect, Response,
+    Rgb, SmoothScroll, SystemClipboard, Theme, Widget,
+};
 
 use self::draw::{Glided, Mark};
 use self::input::takes_text;
@@ -453,7 +456,7 @@ impl Widget for LentEditor<'_> {
     }
 }
 
-impl Outcome for EditorResponse {
+impl Response for EditorResponse {
     fn is_ignored(&self) -> bool {
         matches!(self, Self::Ignored)
     }
@@ -574,9 +577,9 @@ mod tests {
         render_view,
     };
     use misty::accesskit::{Role, TextPosition, TextSelection};
+    use misty::grid::{CellColor, CellSource, CellWidth, UnderlineStyle};
     use misty::testing::{TestWindow, access_node, access_tree};
     use misty::{Composition, FocusId, ImeInput, WheelDelta};
-    use misty::grid::{CellColor, CellSource, CellWidth, UnderlineStyle};
 
     use crate::keys::to_cherry;
 
@@ -823,7 +826,11 @@ mod tests {
         let mut cells = CellBuffer::new(4, rows.len());
         for (row, text) in rows.iter().enumerate() {
             for (col, ch) in text.chars().enumerate() {
-                cells.set(row, col, misty::grid::Cell::new(ch, misty::grid::CellStyle::default()));
+                cells.set(
+                    row,
+                    col,
+                    misty::grid::Cell::new(ch, misty::grid::CellStyle::default()),
+                );
             }
         }
         cells
@@ -979,7 +986,10 @@ mod tests {
         assert_eq!(cell(3).ch, 'y');
         assert_eq!(cell(4).ch, 'e', "the cells past the preedit stay");
         let cursor = cells.cursor().expect("a cursor");
-        assert_eq!((cursor.col, cursor.shape), (1, misty::grid::CursorShape::Bar));
+        assert_eq!(
+            (cursor.col, cursor.shape),
+            (1, misty::grid::CursorShape::Bar)
+        );
     }
 
     #[test]
