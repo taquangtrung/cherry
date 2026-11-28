@@ -997,6 +997,25 @@ mod tests {
     }
 
     #[test]
+    fn test_a_line_typed_on_keeps_its_colors_before_the_next_tick() {
+        let (mut editor, view) = open_editor("x/COMMIT_EDITMSG", "feat: x", 0);
+        let document = editor.view(view).unwrap().document();
+        let colored_at_start = |editor: &Editor| {
+            let text = editor.document(document).unwrap();
+            let highlighter = editor.highlighter(document).unwrap();
+            highlighter
+                .highlights(text, 0..text.len_chars())
+                .iter()
+                .any(|span| span.range.contains(&0))
+        };
+        assert!(colored_at_start(&editor), "the type is a keyword");
+        for key in ["A", "y"] {
+            editor.handle_key(view, parse_key(key).unwrap(), Timestamp::default());
+        }
+        assert!(colored_at_start(&editor), "still one, with no tick between");
+    }
+
+    #[test]
     fn test_lines_below_an_edit_keep_their_colors_until_tokenized_again() {
         let grammars = TextMateGrammars::new();
         let text: String = (0..50).map(|n| format!("x{n} = {n}\n")).collect();
