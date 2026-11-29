@@ -26,7 +26,7 @@ use crate::keys::{Key, Resolver, Timestamp};
 
 use super::block::BlockInsert;
 use super::command::{CommandId, PendingChar};
-use super::completion::{Completion, CompletionWait};
+use super::completion::{AutoWait, Completion, CompletionWait};
 use super::cursors::ExtraCursors;
 use super::decoration::Decorations;
 use super::document::{Document, Position, last_line, line_count};
@@ -148,6 +148,8 @@ pub struct View {
     awaiting_register: bool,
     /// The change being made, recorded for `.`.
     change: Option<ChangeCandidate>,
+    /// The automatic completion menu waiting for typing to pause.
+    auto_wait: Option<AutoWait>,
     /// The open completion menu, in Insert mode.
     completion: Option<Completion>,
     /// The completion waiting for late answers from its providers.
@@ -722,6 +724,7 @@ impl View {
             awaiting_register: false,
             block_insert: None,
             change: None,
+            auto_wait: None,
             completion: None,
             completion_wait: None,
             cols,
@@ -1654,6 +1657,17 @@ impl View {
     /// drops it.
     pub(crate) fn set_completion(&mut self, completion: Option<Completion>) {
         self.completion = completion;
+    }
+
+    /// The automatic completion menu waiting for typing to pause, if any.
+    pub(crate) fn auto_wait(&self) -> Option<AutoWait> {
+        self.auto_wait
+    }
+
+    /// Sets the automatic menu waiting for typing to pause, or with `None`
+    /// drops it.
+    pub(crate) fn set_auto_wait(&mut self, wait: Option<AutoWait>) {
+        self.auto_wait = wait;
     }
 
     /// The completion waiting for late answers, if any.

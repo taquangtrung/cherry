@@ -63,18 +63,12 @@ use super::command::CommandContext;
 use super::document::{Document, first_non_blank_in, is_word_char, line_end, line_of, line_start};
 use super::editor::{Editor, ViewId};
 use super::highlight::ScopedToken;
+use super::keys::Timestamp;
 use super::motion::{move_down, move_up};
 use super::request::request_cancel;
 use super::snippet::{Snippet, start_session};
 use super::transaction::Edit;
-
-// ========================================================================
-// Constants
-// ========================================================================
-
-/// The word characters before the cursor automatic completion waits for:
-/// fewer match too much to be worth a menu.
-const AUTO_MIN_CHARS: usize = 2;
+use super::view::Mode;
 
 // ========================================================================
 // Data Structures
@@ -202,6 +196,14 @@ pub struct CompletionTicket {
     provider: usize,
     /// The completion asked for, counted by the editor.
     request: u64,
+}
+
+/// An automatic completion waiting for typing to pause: when it opens, and
+/// the command it was asked by, after which any other drops it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct AutoWait {
+    due: Timestamp,
+    seq: u64,
 }
 
 /// A completion waiting for late answers.
@@ -624,12 +626,16 @@ fn start(cx: &mut CommandContext<'_>, source: Source) {
     open_menu(cx.editor, cx.view, anchor, items, prefix, true);
 }
 
-/// After `typed` was typed in Insert mode in `view`, opens the menu with
-/// none of its matches typed, as the module docs say, when automatic
-/// completion is on and no menu is open.
-pub(crate) fn auto_complete(editor: &mut Editor, view: ViewId, typed: char) {
+/// After `typed` was typed in Insert mode in `view` at `now`, opens the
+/// menu with none of its matches typed, as the module docs say, when
+/// automatic completion is on and no menu is open: at once for a trigger
+/// character, else once typing pauses for
+/// [`auto_complete_delay`](crate::EditorOptions::auto_complete_delay).
+pub(crate) fn auto_complete(editor: &mut Editor, view: ViewId, typed: char, now: Timestamp) {
+    editor.view_mut(view).set_auto_wait(None);
+    let options = *editor.options();
     let state = editor.view_ref(view);
-    if !editor.options().auto_complete || state.completion().is_some() {
+    if !options.auto_complete || state.completion().is_some() {
         return;
     }
     let document = editor.document_of(view);
@@ -639,9 +645,49 @@ pub(crate) fn auto_complete(editor: &mut Editor, view: ViewId, typed: char) {
         .completion_providers_of(view)
         .iter()
         .any(|provider| provider.trigger_characters().contains(&typed));
-    if cursor - anchor < AUTO_MIN_CHARS && !triggered {
+    if cursor - anchor < options.auto_complete_min_chars && !triggered {
         return;
     }
+    if triggered || options.auto_complete_delay.is_zero() {
+        return open_auto(editor, view);
+    }
+    let wait = AutoWait {
+        due: now + options.auto_complete_delay,
+        seq: editor.command_seq(),
+    };
+    editor.view_mut(view).set_auto_wait(Some(wait));
+}
+
+/// Opens the automatic menu `view` waits for once its time has come at
+/// `now`, unless a command has run since it was asked for or the view left
+/// Insert mode; returns whether it waited.
+pub(crate) fn settle_auto_complete(editor: &mut Editor, view: ViewId, now: Timestamp) -> bool {
+    let Some(wait) = editor.view_ref(view).auto_wait() else {
+        return false;
+    };
+    if wait.due > now {
+        return false;
+    }
+    editor.view_mut(view).set_auto_wait(None);
+    let state = editor.view_ref(view);
+    let current = wait.seq == editor.command_seq() && state.mode() == Mode::Insert;
+    if current && state.completion().is_none() {
+        open_auto(editor, view);
+    }
+    true
+}
+
+/// When the automatic menu `view` waits for is due, if it waits.
+pub(crate) fn auto_deadline(wait: Option<AutoWait>) -> Option<Timestamp> {
+    wait.map(|wait| wait.due)
+}
+
+/// Opens the automatic menu of `view` on the word before its cursor: the
+/// providers' matches, then the open documents' words.
+fn open_auto(editor: &mut Editor, view: ViewId) {
+    let document = editor.document_of(view);
+    let cursor = editor.view_ref(view).cursor();
+    let anchor = word_start(document, cursor);
     let prefix = document.slice(anchor..cursor);
     let asked = ask_providers(editor, view, anchor, &prefix, false);
     let mut items = asked.items;
@@ -1196,6 +1242,45 @@ mod tests {
         fn trigger_characters(&self) -> &[char] {
             &['.']
         }
+    }
+
+    #[test]
+    fn test_a_delay_holds_the_automatic_menu_until_typing_pauses_after_enough_chars() {
+        let options = EditorOptions {
+            auto_complete: true,
+            auto_complete_delay: std::time::Duration::from_millis(300),
+            auto_complete_min_chars: 3,
+            ..EditorOptions::default()
+        };
+        let mut harness = Harness::with_options("lemon lever\n|", options);
+        let document = harness.editor.view(harness.view).unwrap().document();
+        harness
+            .editor
+            .set_completion_providers(document, vec![Box::new(Methods)]);
+        harness.keys("i l e");
+        assert_eq!(
+            harness.editor.deadline(),
+            None,
+            "two chars are under the minimum"
+        );
+        harness.keys("m");
+        assert_eq!(menu(&harness), None, "held for the pause");
+        let due = harness.editor.deadline().expect("a deadline");
+        harness.editor.tick(due);
+        let labels: Vec<String> = menu(&harness)
+            .expect("open once typing paused")
+            .items()
+            .iter()
+            .map(|item| item.label.clone())
+            .collect();
+        assert!(labels.contains(&"lemon".to_string()), "{labels:?}");
+        harness.keys("<esc> o l e m <esc>");
+        let due = harness.editor.deadline().expect("still due");
+        harness.editor.tick(due);
+        assert_eq!(menu(&harness), None, "a key since drops it");
+        assert_eq!(harness.editor.deadline(), None);
+        harness.keys("o s .");
+        assert!(menu(&harness).is_some(), "a trigger opens it at once");
     }
 
     #[test]

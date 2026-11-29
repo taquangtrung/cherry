@@ -72,7 +72,8 @@ impl Editor {
     }
 
     /// When the host is next to call [`Editor::tick`]: when the first
-    /// half-typed sequence of any view times out, or at once (the start of
+    /// half-typed sequence of any view times out or an automatic completion
+    /// menu is due, or at once (the start of
     /// the host's clock, which has passed) while a highlighter has lines in
     /// sight still to prepare; `None` when nothing waits.
     pub fn deadline(&self) -> Option<Timestamp> {
@@ -81,9 +82,14 @@ impl Editor {
             .keys()
             .any(|view| self.unprepared(view).is_some())
             .then(|| Timestamp::from_millis(0));
+        let completing = self
+            .views
+            .values()
+            .filter_map(|view| completion::auto_deadline(view.auto_wait()));
         self.views
             .values()
             .filter_map(|view| view.pending_deadline())
+            .chain(completing)
             .chain(highlighting)
             .min()
     }
@@ -262,6 +268,7 @@ impl Editor {
         let view_ids: Vec<_> = self.views.keys().collect();
         let mut settled = false;
         for view in view_ids {
+            settled |= completion::settle_auto_complete(self, view, now);
             let state = &mut self.views[view];
             let layers = key_layers(state.document(), state.mode());
             let resolution = state
@@ -585,7 +592,12 @@ impl Editor {
                             insert::type_char(self, view, typed);
                         }
                         completion::narrow_completion(self, view);
-                        completion::auto_complete(self, view, typed);
+                        completion::auto_complete(
+                            self,
+                            view,
+                            typed,
+                            self.last_key_at.unwrap_or_default(),
+                        );
                     }
                     Mode::Normal
                     | Mode::OperatorPending

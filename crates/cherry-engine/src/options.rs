@@ -14,6 +14,10 @@ use crate::keys::PrefixTimeout;
 /// How long a half-typed key sequence waits for its next key by default.
 const DEFAULT_KEY_TIMEOUT: Duration = Duration::from_millis(1000);
 
+/// The word characters before the cursor automatic completion waits for
+/// by default: fewer match too much to be worth a menu.
+const DEFAULT_AUTO_COMPLETE_MIN_CHARS: usize = 2;
+
 /// The lines a highlighter prepares each tick by default: a few screens,
 /// a small part of a frame for a TextMate grammar.
 const DEFAULT_HIGHLIGHT_BUDGET: usize = 2_000;
@@ -115,10 +119,21 @@ pub struct EditorOptions {
     /// indent is emptied again when Insert mode is left or Enter pressed.
     pub auto_indent: bool,
     /// Whether typing in Insert mode opens the completion menu by itself,
-    /// none of its matches typed, once two word characters are before the
-    /// cursor or a provider's trigger character is typed: the providers'
-    /// matches, then the words of the open documents.
+    /// none of its matches typed, once
+    /// [`auto_complete_min_chars`](Self::auto_complete_min_chars) word
+    /// characters are before the cursor or a provider's trigger character
+    /// is typed: the providers' matches, then the words of the open
+    /// documents.
     pub auto_complete: bool,
+    /// How long typing pauses before the menu opens by itself for a word
+    /// typed, so it does not flicker up under every word typed straight
+    /// through; [`Editor::deadline`](crate::Editor::deadline) names when,
+    /// and [`Editor::tick`](crate::Editor::tick) opens it. A trigger
+    /// character opens it at once. None by default.
+    pub auto_complete_delay: Duration,
+    /// How many word characters are before the cursor before the menu
+    /// opens by itself.
+    pub auto_complete_min_chars: usize,
     /// Whether typing an opening bracket or quote in Insert mode types its
     /// closer too, typing a closer just before the same closer steps over
     /// it, and Backspace between an empty pair deletes both.
@@ -287,7 +302,8 @@ impl EditorOptions {
 
 impl Default for EditorOptions {
     /// The Cherry editing style, auto-indent, incremental search, and matching brackets on and
-    /// auto-pairs, automatic completion, break indent, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences, literal search, and screen row motions off, a key timeout of one second for
+    /// auto-pairs, automatic completion (after two word characters, at
+    /// once, when turned on), break indent, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences, literal search, and screen row motions off, a key timeout of one second for
     /// ambiguous sequences only,
     /// line numbers and the sign column off,
     /// a scroll margin of 3, tab stops every 4 cells, a text width of 79, indenting by the tab width with tabs,
@@ -297,6 +313,8 @@ impl Default for EditorOptions {
     fn default() -> Self {
         Self {
             auto_complete: false,
+            auto_complete_delay: Duration::ZERO,
+            auto_complete_min_chars: DEFAULT_AUTO_COMPLETE_MIN_CHARS,
             auto_indent: true,
             auto_pairs: false,
             break_indent: BreakIndent::None,
