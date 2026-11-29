@@ -44,6 +44,20 @@ pub struct HighlightSpan {
     pub range: Range<usize>,
 }
 
+/// The token a char of a document is in, as its grammar scopes it
+/// ([`Highlighter::scopes_before`]): what a completion source asks to know
+/// where the cursor is, inside a citation or a link's target, and what a
+/// match replaces.
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
+pub struct ScopedToken {
+    /// The chars of the token, as offsets into the document.
+    pub range: Range<usize>,
+    /// The scopes the token sits in, innermost first:
+    /// `constant.other.reference.citation.latex`, then
+    /// `meta.citation.latex`, then `text.tex.latex`.
+    pub scopes: Vec<String>,
+}
+
 /// What Enter does to the line it opens, as a highlighter that knows the
 /// document's language says ([`Highlighter::enter`]).
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
@@ -119,6 +133,15 @@ pub trait Highlighter: fmt::Debug + Send {
     /// bracket or a `:`, a comment going on, a closer moved to its own
     /// line. `None`, the default, leaves the line its plain auto-indent.
     fn enter(&mut self, document: &Document, offset: usize) -> Option<EnterIndent> {
+        let _ = (document, offset);
+        None
+    }
+
+    /// The token the char before char `offset` of `document` is in, as the
+    /// document's grammar scopes it: what is just before the cursor. `None`
+    /// at the start of a line, before the line above is prepared, and by
+    /// default, for a highlighter that knows no scopes.
+    fn scopes_before(&mut self, document: &Document, offset: usize) -> Option<ScopedToken> {
         let _ = (document, offset);
         None
     }

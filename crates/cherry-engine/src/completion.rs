@@ -62,6 +62,7 @@ use std::fmt;
 use super::command::CommandContext;
 use super::document::{Document, first_non_blank_in, is_word_char, line_end, line_of, line_start};
 use super::editor::{Editor, ViewId};
+use super::highlight::ScopedToken;
 use super::motion::{move_down, move_up};
 use super::request::request_cancel;
 use super::snippet::{Snippet, start_session};
@@ -169,8 +170,23 @@ pub enum CompletionKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum CompletionAnswer {
-    /// The matches, in the order to show them; empty when there are none.
+    /// The matches, in the order to show them, each in place of the word
+    /// before the cursor ([`CompletionRequest::start`]); empty when there
+    /// are none.
     Items(Vec<CompletionItem>),
+    /// The matches, in the order to show them, each in place of the chars
+    /// from `start` to the cursor: for a source whose text is no word, a
+    /// citation key such as `smith-2020:x` or a path such as `src/ma`,
+    /// found from [`CompletionRequest::token`]. The first provider with
+    /// matches decides where they start; a later one answering elsewhere
+    /// is left out.
+    Replacing {
+        /// The matches.
+        items: Vec<CompletionItem>,
+        /// The char offset where the replaced text starts, at most the
+        /// cursor's.
+        start: usize,
+    },
     /// The matches come later, handed to
     /// [`Editor::answer_completion`](crate::Editor::answer_completion) with
     /// the request's ticket: for a source that answers on another thread,
@@ -218,6 +234,11 @@ pub struct CompletionRequest<'a> {
     pub start: usize,
     /// What a late answer to this request is handed back with.
     pub ticket: CompletionTicket,
+    /// The token just before the cursor, as the document's grammar scopes
+    /// it, where its highlighter knows ([`Highlighter::scopes_before`](crate::Highlighter::scopes_before)):
+    /// how a source tells it is inside a citation or a link's target
+    /// without reading the text for it.
+    pub token: Option<&'a ScopedToken>,
 }
 
 /// Where the matches of a completion come from.
@@ -576,17 +597,20 @@ fn start(cx: &mut CommandContext<'_>, source: Source) {
         Source::Lines => first_non_blank_in(document, cursor).min(cursor),
         Source::Host | Source::Words(_) => word_start(document, cursor),
     };
-    let prefix = document.slice(anchor..cursor);
+    let mut prefix = document.slice(anchor..cursor);
+    let mut anchor = anchor;
     let items: Vec<CompletionItem> = match source {
         Source::Host => {
             if cx.editor.completion_providers_of(cx.view).is_empty() {
                 return cx.editor.error("No completion provider".to_string());
             }
-            let (items, later) = ask_providers(cx.editor, cx.view, anchor, &prefix, true);
-            if later && items.is_empty() {
+            let asked = ask_providers(cx.editor, cx.view, anchor, &prefix, true);
+            if asked.later && asked.items.is_empty() {
                 return;
             }
-            items
+            anchor = asked.anchor;
+            prefix = cx.editor.document_of(cx.view).slice(anchor..cursor);
+            asked.items
         }
         Source::Lines => line_matches(document, line_of(document, cursor), &prefix)
             .into_iter()
@@ -619,31 +643,47 @@ pub(crate) fn auto_complete(editor: &mut Editor, view: ViewId, typed: char) {
         return;
     }
     let prefix = document.slice(anchor..cursor);
-    let (mut items, _) = ask_providers(editor, view, anchor, &prefix, false);
-    if !prefix.is_empty() {
+    let asked = ask_providers(editor, view, anchor, &prefix, false);
+    let mut items = asked.items;
+    if !prefix.is_empty() && asked.anchor == anchor {
         let words = open_words(editor, view, anchor, &prefix, false);
         merge(&mut items, words, None);
     }
     if !items.is_empty() {
-        open_menu(editor, view, anchor, items, prefix, false);
+        let typed = editor.document_of(view).slice(asked.anchor..cursor);
+        open_menu(editor, view, asked.anchor, items, typed, false);
     }
 }
 
+/// What the providers answered at once: where their matches start, the
+/// matches, and whether any answers later.
+struct Asked {
+    anchor: usize,
+    items: Vec<CompletionItem>,
+    later: bool,
+}
+
 /// Asks every provider of the document of `view` to complete `prefix`,
-/// from `anchor` to the cursor: the matches answered at once, merged in
-/// provider order, and whether any answers later, for which the view
-/// waits, typing the first match when the menu opens if `select_first`.
+/// from `anchor` to the cursor, telling them the token before the cursor:
+/// the matches answered at once, merged in provider order, starting where
+/// the first with any says, and whether any answers later, for which the
+/// view waits, typing the first match when the menu opens if
+/// `select_first`.
 fn ask_providers(
     editor: &mut Editor,
     view: ViewId,
     anchor: usize,
     prefix: &str,
     select_first: bool,
-) -> (Vec<CompletionItem>, bool) {
+) -> Asked {
     let request = editor.next_completion_request();
-    let document = editor.document_of(view);
     let cursor = editor.view_ref(view).cursor();
+    let token = editor
+        .highlighter_of_mut(view)
+        .and_then(|(highlighter, document)| highlighter.scopes_before(document, cursor));
+    let document = editor.document_of(view);
     let mut items = Vec::new();
+    let mut start = None;
     let mut later = false;
     for (index, provider) in editor.completion_providers_of(view).iter().enumerate() {
         let answer = provider.complete(&CompletionRequest {
@@ -655,11 +695,20 @@ fn ask_providers(
                 provider: index,
                 request,
             },
+            token: token.as_ref(),
         });
-        match answer {
-            CompletionAnswer::Items(found) => merge(&mut items, found, provider.source()),
-            CompletionAnswer::Later => later = true,
+        let (from, found) = match answer {
+            CompletionAnswer::Items(found) => (anchor, found),
+            CompletionAnswer::Replacing { items, start } => (start.min(cursor), items),
+            CompletionAnswer::Later => {
+                later = true;
+                continue;
+            }
+        };
+        if found.is_empty() || *start.get_or_insert(from) != from {
+            continue;
         }
+        merge(&mut items, found, provider.source());
     }
     if later {
         let wait = CompletionWait {
@@ -670,7 +719,11 @@ fn ask_providers(
         };
         editor.view_mut(view).set_completion_wait(Some(wait));
     }
-    (items, later)
+    Asked {
+        anchor: start.unwrap_or(anchor),
+        items,
+        later,
+    }
 }
 
 /// The words of the open documents completing `prefix`, which starts at
@@ -1017,6 +1070,42 @@ mod tests {
             "A C-x C-l",
             "let a = 1;\nlet b = 2;\n  let b = 2;|",
         );
+    }
+
+    /// A provider of keys with dashes, which are no words: it replaces the
+    /// three chars before the cursor.
+    #[derive(Debug)]
+    struct Dashed;
+
+    impl CompletionProvider for Dashed {
+        fn complete(&self, request: &CompletionRequest<'_>) -> CompletionAnswer {
+            CompletionAnswer::Replacing {
+                items: vec![CompletionItem::new("a-bc")],
+                start: request.offset - 3,
+            }
+        }
+    }
+
+    #[test]
+    fn test_the_first_provider_with_matches_decides_where_they_start() {
+        let mut harness = Harness::new("cite a-|b");
+        let document = harness.editor.view(harness.view).unwrap().document();
+        harness
+            .editor
+            .set_completion_providers(document, vec![Box::new(Dashed), Box::new(Exclaim)]);
+        harness.keys("A C-x C-o");
+        assert_eq!(
+            harness.marked(),
+            "cite a-bc|",
+            "the dashed key replaced whole"
+        );
+        let labels: Vec<_> = menu(&harness)
+            .unwrap()
+            .items()
+            .iter()
+            .map(|item| item.label.clone())
+            .collect();
+        assert_eq!(labels, ["a-bc"], "the word's matches start elsewhere");
     }
 
     #[test]

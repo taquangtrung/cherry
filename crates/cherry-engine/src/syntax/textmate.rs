@@ -29,7 +29,7 @@ use iris::{
 
 use crate::{
     ChangeSet, Document, DocumentId, Editor, EnterIndent, HighlightId, HighlightSpan, Highlighter,
-    IndentChange, Position, Preparation,
+    IndentChange, Position, Preparation, ScopedToken,
 };
 
 use crate::markup::OutlineEntry;
@@ -176,6 +176,21 @@ pub struct LineHighlighter {
     tokenizer: Tokenizer,
 }
 
+/// A name a grammar scopes as defined, rather than used: one entry of an
+/// index of a project's definitions ([`TextMateGrammars::names`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DefinedName {
+    /// The char column of its first char, from 0.
+    pub column: usize,
+    /// The scope it is defined with: `entity.name.function`,
+    /// `entity.name.type`.
+    pub kind: &'static str,
+    /// Its line, from 0.
+    pub line: usize,
+    /// The name, as written.
+    pub name: String,
+}
+
 /// One line's highlighting and the state it ends in.
 struct TokenizedLine {
     /// Its brackets in code, for folding.
@@ -317,6 +332,32 @@ impl TextMateGrammars {
             })
             .collect();
         Some(definitions)
+    }
+
+    /// The names `text`, the file at `path`, defines, as its grammar scopes
+    /// them (a function's, a type's, a module's), in the order it has them:
+    /// what an index of a project's definitions holds. `None` for a text in
+    /// no language with a grammar.
+    pub fn names(&self, path: impl AsRef<Path>, text: &str) -> Option<Vec<DefinedName>> {
+        let first = text.split('\n').next().unwrap_or_default();
+        let mut lines = self.line_highlighter(path, first)?;
+        let mut names = Vec::new();
+        for (line, row) in text.split('\n').enumerate() {
+            for (range, kind) in lines.defined(row) {
+                let name: String = row.chars().skip(range.start).take(range.len()).collect();
+                let trimmed = name.trim();
+                if !trimmed.is_empty() {
+                    let column = range.start + (name.len() - name.trim_start().len());
+                    names.push(DefinedName {
+                        column,
+                        kind,
+                        line,
+                        name: trimmed.to_string(),
+                    });
+                }
+            }
+        }
+        Some(names)
     }
 
     /// A highlighter of lines in `language`, if it has a grammar.
@@ -510,27 +551,39 @@ impl LineHighlighter {
     /// defines (a function, a type, a module, a section), its grammar says;
     /// then on to the line after.
     pub fn defines(&mut self, line: &str) -> bool {
+        !self.defined(line).is_empty()
+    }
+
+    /// The names `line`, the next line of the text, defines, its grammar
+    /// says: each one's chars, as columns into the line, and the scope it
+    /// is defined with; then on to the line after.
+    pub fn defined(&mut self, line: &str) -> Vec<(Range<usize>, &'static str)> {
         let tokenized = self.tokenizer.tokenize_line(line, self.start.0.as_ref());
         let names = |wanted: &str, scope: &str| {
             scope
                 .strip_prefix(wanted)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
         };
-        let defines = tokenized.tokens.iter().any(|token| {
-            // Go's grammar names a call `entity.name.function.support`.
-            let defined = token.scopes.iter_inner_first().any(|scope| {
-                DEFINITIONS.iter().any(|definition| {
-                    names(definition, scope) && !scope[definition.len()..].starts_with(SUPPORT)
-                })
-            });
-            let called = token
-                .scopes
-                .iter_inner_first()
-                .any(|scope| CALLS.iter().any(|call| names(call, scope)));
-            defined && !called
-        });
+        let chars = |byte: usize| line[..byte.min(line.len())].chars().count();
+        let defined = tokenized
+            .tokens
+            .iter()
+            .filter_map(|token| {
+                // Go's grammar names a call `entity.name.function.support`.
+                let kind = token.scopes.iter_inner_first().find_map(|scope| {
+                    DEFINITIONS.iter().copied().find(|definition| {
+                        names(definition, scope) && !scope[definition.len()..].starts_with(SUPPORT)
+                    })
+                })?;
+                let called = token
+                    .scopes
+                    .iter_inner_first()
+                    .any(|scope| CALLS.iter().any(|call| names(call, scope)));
+                (!called).then(|| (chars(token.start)..chars(token.end), kind))
+            })
+            .collect();
         self.start = LineStart(Some(tokenized.state));
-        defines
+        defined
     }
 
     /// Where the next line begins, to [`resume`](Self::resume) from.
@@ -626,6 +679,26 @@ impl Highlighter for TextMateHighlighter {
             },
             remove: action.remove,
             split: action.split,
+        })
+    }
+
+    fn scopes_before(&mut self, document: &Document, offset: usize) -> Option<ScopedToken> {
+        let position = document.char_to_position(offset)?;
+        let column = position.column.checked_sub(1)?;
+        let (text, tokens) = self.tokens_of(document, position.line)?;
+        let byte = text.char_indices().nth(column)?.0;
+        let token = tokens
+            .iter()
+            .find(|token| token.start <= byte && byte < token.end)?;
+        let chars = |byte: usize| text[..byte.min(text.len())].chars().count();
+        let line_start = offset - position.column;
+        Some(ScopedToken {
+            range: line_start + chars(token.start)..line_start + chars(token.end),
+            scopes: token
+                .scopes
+                .iter_inner_first()
+                .map(str::to_string)
+                .collect(),
         })
     }
 
@@ -840,6 +913,28 @@ mod tests {
     fn text(editor: &Editor, view: ViewId) -> String {
         let document = editor.view(view).unwrap().document();
         editor.document(document).unwrap().to_string()
+    }
+
+    #[test]
+    fn test_the_token_before_the_cursor_is_scoped_as_its_grammar_says() {
+        let text = "see \\cite{smith-2020:x}\n";
+        let cursor = text.find(':').unwrap() + 2;
+        let (mut editor, view) = open_editor("a.tex", text, cursor);
+        let (highlighter, document) = editor.highlighter_of_mut(view).unwrap();
+        let token = highlighter.scopes_before(document, cursor).expect("scoped");
+        assert_eq!(document.slice(token.range.clone()), "smith-2020:x");
+        assert_eq!(token.scopes[0], "constant.other.reference.citation.latex");
+        assert!(
+            token
+                .scopes
+                .iter()
+                .any(|scope| scope == "meta.citation.latex")
+        );
+        assert_eq!(
+            highlighter.scopes_before(document, 0),
+            None,
+            "a line's start"
+        );
     }
 
     #[test]
@@ -1076,6 +1171,20 @@ mod tests {
                 .line_highlighter_named("no-such-language")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn test_the_names_a_file_defines_are_found_where_they_are_not_its_calls() {
+        let grammars = TextMateGrammars::new();
+        let text = "struct Point;\n\nfn main() {\n    helper();\n}\n";
+        let names = grammars.names("a.rs", text).expect("rust");
+        let found: Vec<(&str, usize, usize)> = names
+            .iter()
+            .map(|name| (name.name.as_str(), name.line, name.column))
+            .collect();
+        assert_eq!(found, [("Point", 0, 7), ("main", 2, 3)], "{names:?}");
+        assert_eq!(names[1].kind, "entity.name.function");
+        assert!(grammars.names("a.unknown-kind", text).is_none());
     }
 
     #[test]

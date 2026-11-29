@@ -219,7 +219,7 @@ pub use editor::{
 pub use ex::{ExContext, LineRange};
 pub use expand::SelectionRangeProvider;
 pub use highlight::{
-    EnterIndent, HighlightId, HighlightSpan, Highlighter, IndentChange, Preparation,
+    EnterIndent, HighlightId, HighlightSpan, Highlighter, IndentChange, Preparation, ScopedToken,
 };
 pub use history::{History, WalkedStep};
 pub use mouse::{ClickCounter, MouseEvent, MouseEventKind};

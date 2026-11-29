@@ -66,4 +66,4 @@ pub use style::ScopeStyle;
 #[cfg(feature = "syntax-engine")]
 pub use text_object::register_text_objects;
 #[cfg(feature = "syntax-textmate")]
-pub use textmate::{LineHighlighter, LineStart, TextMateGrammars, TextMateHighlighter};
+pub use textmate::{DefinedName, LineHighlighter, LineStart, TextMateGrammars, TextMateHighlighter};
