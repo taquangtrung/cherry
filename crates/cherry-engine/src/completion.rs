@@ -724,9 +724,7 @@ fn ask_providers(
 ) -> Asked {
     let request = editor.next_completion_request();
     let cursor = editor.view_ref(view).cursor();
-    let token = editor
-        .highlighter_of_mut(view)
-        .and_then(|(highlighter, document)| highlighter.scopes_before(document, cursor));
+    let token = editor.scopes_before(view, cursor);
     let document = editor.document_of(view);
     let mut items = Vec::new();
     let mut start = None;

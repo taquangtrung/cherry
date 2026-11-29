@@ -6,7 +6,7 @@ use std::ops::RangeInclusive;
 use crate::completion::{self, CompletionItem, CompletionProvider, CompletionTicket};
 use crate::document::Document;
 use crate::expand::SelectionRangeProvider;
-use crate::highlight::Highlighter;
+use crate::highlight::{Highlighter, ScopedToken};
 use crate::register::Clipboard;
 
 use super::{DocumentId, Editor, ViewId};
@@ -67,6 +67,14 @@ impl Editor {
         let open = &mut self.documents[self.views[view].document()];
         let highlighter = open.highlighter.as_deref_mut()?;
         Some((highlighter, &open.document))
+    }
+
+    /// The token just before char `offset` of the document `view` shows,
+    /// as its highlighter's grammar scopes it
+    /// ([`Highlighter::scopes_before`]); `None` where it knows none.
+    pub fn scopes_before(&mut self, view: ViewId, offset: usize) -> Option<ScopedToken> {
+        let (highlighter, document) = self.highlighter_of_mut(view)?;
+        highlighter.scopes_before(document, offset)
     }
 
     /// Makes `clipboard` the one behind registers `+` and `*`, in place of
