@@ -309,6 +309,22 @@ impl Editor {
         state.scroll_cursor_to(document, decorations, &options, place);
     }
 
+    /// Scrolls `view` so its cursor's screen row is `rows_above` rows below
+    /// the view's top, or as near as the start of the text lets it: for a
+    /// host that covers part of the view (a list docked over its lower
+    /// part) and shows the cursor in the rest. Does nothing for a view the
+    /// editor lacks.
+    pub fn scroll_cursor_to_row(&mut self, view: ViewId, rows_above: usize) {
+        if !self.views.contains_key(view) {
+            return;
+        }
+        let options = self.layout_options(view);
+        let state = &mut self.views[view];
+        let document = &self.documents[state.document()].document;
+        let decorations = &self.documents[state.document()].decorations;
+        state.scroll_cursor_rows_down(document, decorations, &options, rows_above);
+    }
+
     /// Sets the display column up and down motions in `view` aim for.
     pub(crate) fn set_goal_column(&mut self, view: ViewId, goal_column: usize) {
         self.views[view].set_goal_column(goal_column);

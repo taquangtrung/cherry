@@ -1462,6 +1462,28 @@ impl View {
         self.scroll.row = top.row;
     }
 
+    /// Scrolls so the cursor's row of `document`, laid out with `options`,
+    /// is `rows_above` rows below the view's top (held inside the view), or
+    /// as near as the start of the text lets it.
+    pub(crate) fn scroll_cursor_rows_down(
+        &mut self,
+        document: &Document,
+        decorations: &Decorations,
+        options: &EditorOptions,
+        rows_above: usize,
+    ) {
+        let area = self.area(document, decorations, options);
+        let (line, cell) = area.locate(self.cursor());
+        let cursor = ScreenRow {
+            line,
+            row: cell.row,
+        };
+        let height = usize::from(self.rows).max(1);
+        let top = area.rows_above(cursor, rows_above.min(height - 1));
+        self.scroll.line = top.line;
+        self.scroll.row = top.row;
+    }
+
     /// Scrolls the least that shows the cursor of `document`, laid out with
     /// `options`, with the scroll margin kept as the module documentation
     /// describes.

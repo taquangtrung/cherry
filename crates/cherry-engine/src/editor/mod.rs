@@ -768,6 +768,33 @@ mod tests {
     }
 
     #[test]
+    fn test_the_cursor_s_row_scrolls_to_a_row_below_the_top() {
+        let text: String = (0..100).map(|line| format!("line {line}\n")).collect();
+        let mut editor = Editor::new(EditorOptions::default());
+        let document = editor.open_document(&text);
+        let view = editor.new_view(document).expect("a view");
+        editor.resize_view(view, 20, 10);
+        let line_start = |line: usize| (0..line).map(|at| format!("line {at}\n").len()).sum();
+        editor.set_cursor(view, line_start(50));
+        editor.scroll_cursor_to_row(view, 3);
+        assert_eq!(editor.view_rows(view).expect("the view").top, 47);
+        editor.set_cursor(view, line_start(1));
+        editor.scroll_cursor_to_row(view, 3);
+        assert_eq!(
+            editor.view_rows(view).expect("the view").top,
+            0,
+            "as near as the start lets it"
+        );
+        editor.set_cursor(view, line_start(50));
+        editor.scroll_cursor_to_row(view, 40);
+        assert_eq!(
+            editor.view_rows(view).expect("the view").top,
+            41,
+            "held inside the view"
+        );
+    }
+
+    #[test]
     fn test_a_wrapped_line_counts_as_the_rows_it_takes() {
         let options = EditorOptions {
             wrap: true,
