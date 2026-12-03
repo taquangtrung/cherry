@@ -104,7 +104,7 @@ pub enum CommandError {
     UnknownId(String),
 }
 
-/// A key that may follow the keys pending in a view, for a which-key
+/// A key that may follow the keys pending in a view, for a key hint
 /// popup (see [`Editor::key_hints`](crate::Editor::key_hints)).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KeyHint {
@@ -257,7 +257,12 @@ impl KeyBindings {
     /// Binds each of `specs` to `id` in `mode`, keeping the keys `id`
     /// already has. Rejected, binding nothing, when a spec does not parse
     /// or none is given.
-    pub(crate) fn bind(&mut self, mode: Mode, specs: &[&str], id: CommandId) -> Result<(), CommandError> {
+    pub(crate) fn bind(
+        &mut self,
+        mode: Mode,
+        specs: &[&str],
+        id: CommandId,
+    ) -> Result<(), CommandError> {
         let sequences = parse_specs(id.as_str(), specs)?;
         if sequences.is_empty() {
             return Err(empty_spec(id.as_str()));

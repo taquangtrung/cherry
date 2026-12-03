@@ -218,7 +218,7 @@ A command runs with a `CommandContext`: the editor, the view, the count, and the
 
 A user's rebinding usually lives in a file. Build a `KeymapFile` (a list of `KeymapEntry`s, each a command id, a `Mode`, key specs, and whether they `replace` the command's keys) and apply it with `editor.apply_keymap(&keymap)`, which applies each entry and returns the ones it rejected, with their index and the `CommandError`, for you to report. With the `serde` feature it reads from TOML, JSON, or any format serde knows, modes written in kebab case (`normal`, `visual-line`); apply it after setting the editing style, since changing the style drops the user's overrides.
 
-Menus and a command palette run any command by id with `run_command(view, id, count)`. `help_rows(mode)` lists the built-in commands of a mode with their group, title, and keys in force (overrides and host bindings included); `keys_for(mode, id)` gives the keys of any command, a host one too. For a which-key popup, `key_hints(view)` lists the keys that may follow what the user has typed so far, each with its command, title, and whether more keys may follow; show it while `deadline()` or `view.pending_keys()` says a sequence is half-typed.
+Menus and a command palette run any command by id with `run_command(view, id, count)`. `help_rows(mode)` lists the built-in commands of a mode with their group, title, and keys in force (overrides and host bindings included); `keys_for(mode, id)` gives the keys of any command, a host one too. For a key hint, `key_hints(view)` lists the keys that may follow what the user has typed so far, each with its command, title, and whether more keys may follow; show it while `deadline()` or `view.pending_keys()` says a sequence is half-typed.
 
 ## Multiple cursors
 

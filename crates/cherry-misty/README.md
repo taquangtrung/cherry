@@ -4,7 +4,7 @@ Cherry Editor on the [misty](https://github.com/taquangtrung/misty) GUI framewor
 
 - `keys`: converts misty's keys to Cherry's and back, without loss.
 - `clock`: puts Cherry's timestamps on one clock with misty's `Instant`s.
-- `keymap`: binds a misty `CommandRegistry` into a `cherry_engine::keys::Keymap`, and turns a pending prefix's continuations into which-key rows.
+- `keymap`: binds a misty `CommandRegistry` into a `cherry_engine::keys::Keymap`, and turns a pending prefix's continuations into key hint rows.
 - `EditorView`: one view of a Cherry `Editor` as a misty widget, with mouse handling, an input method, decorations, signs, screen reader access, and Insert-mode completion. `EditorClipboard` hands the editor misty's system clipboard.
 
 Most apps reach this crate through the [`cherry`](https://github.com/taquangtrung/cherry) crate, whose default `misty` feature re-exports it as `cherry::misty`.

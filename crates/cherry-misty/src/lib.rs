@@ -11,7 +11,7 @@
 //!   `Instant`s.
 //! - [`keymap`] binds a misty `CommandRegistry` into a
 //!   `cherry_engine::keys::Keymap` and turns a pending prefix's
-//!   continuations into which-key rows.
+//!   continuations into key hint rows.
 //! - [`EditorView`] shows one view of a Cherry
 //!   [`Editor`](cherry_engine::Editor) as a misty widget, painted through
 //!   the cell grid in the theme's colors.

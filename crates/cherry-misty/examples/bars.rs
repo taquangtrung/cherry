@@ -5,7 +5,7 @@
 //! tab, Ctrl+Shift+Q or a tab's close button closes one (the last tab is
 //! replaced, never left empty), Ctrl+Tab and Ctrl+Shift+Tab cycle tabs.
 //! The same commands sit under the prefix Ctrl+K (`Ctrl+K t`, `Ctrl+K n`,
-//! and `Ctrl+K x q` to quit): rest after Ctrl+K and a which-key popup lists
+//! and `Ctrl+K x q` to quit): rest after Ctrl+K and a key hint lists
 //! what may follow. Right-click the content for a context menu; in an open menu, Up and
 //! Down move, Enter chooses, and Esc closes. Esc or the close button
 //! quits. Pass `--light` for the built-in light theme.
@@ -35,8 +35,8 @@ use cherry_misty::{clock, keymap};
 use misty::accesskit::{Node, Role};
 use misty::grid::{Cell, CellBuffer, CellStyle};
 use misty::widgets::{
-    Command, CommandRegistry, KeyScope, Menu, MenuResponse, MenuSlot, PopupSide, TabId, TabStrip,
-    TabStripResponse, TitleBar, TitleBarResponse, WhichKey,
+    Command, CommandRegistry, KeyHint, KeyScope, Menu, MenuResponse, MenuSlot, PopupSide, TabId,
+    TabStrip, TabStripResponse, TitleBar, TitleBarResponse,
 };
 use misty::{
     AccessAction, AppContext, Application, Decorations, Error, FocusId, FocusTree, Frame, Input,
@@ -79,7 +79,7 @@ const START_TABS: usize = 3;
 const WIDE_TAB_TITLE: &str = "設定ファイルの一覧と漢字のタイトル";
 
 /// How long a half-typed key sequence waits for its next key: long enough
-/// to read the which-key popup that shows after half a second.
+/// to read the key hint that shows after half a second.
 const KEY_TIMEOUT: Duration = Duration::from_secs(4);
 
 /// The id of the command that closes the active tab.
@@ -178,7 +178,7 @@ struct Bars {
     /// The window's title bar.
     title_bar: TitleBar,
     /// Lists the keys that may follow a pending prefix.
-    which_key: WhichKey,
+    key_hint: KeyHint,
     /// The open window, once it is open.
     window: Option<WindowId>,
 }
@@ -251,7 +251,7 @@ impl Bars {
         }
     }
 
-    /// Tells the which-key popup what the resolver now waits on.
+    /// Tells the key hint what the resolver now waits on.
     fn follow_pending(&mut self, cx: &mut AppContext<'_, ()>) {
         let layers = [Layer::App];
         let prefix = keymap::to_keys(self.resolver.pending());
@@ -260,13 +260,13 @@ impl Bars {
             .active(&layers)
             .continuations(self.resolver.pending());
         let registry = &self.registry;
-        let entries = keymap::which_key_entries(&continuations, |id| {
+        let entries = keymap::key_hint_entries(&continuations, |id| {
             registry
                 .command(id)
                 .map_or(*id, |command| command.title)
                 .to_owned()
         });
-        if let (true, Some(window)) = (self.which_key.set_pending(&prefix, entries), self.window) {
+        if let (true, Some(window)) = (self.key_hint.set_pending(&prefix, entries), self.window) {
             cx.event_cx(window).request_redraw();
         }
     }
@@ -401,7 +401,7 @@ impl Application for Bars {
         self.run_resolutions(cx, settled);
         self.follow_pending(cx);
         let window = self.window?;
-        let popup = self.which_key.about_to_wait(&mut cx.event_cx(window));
+        let popup = self.key_hint.about_to_wait(&mut cx.event_cx(window));
         [self.resolver.deadline().map(clock::instant), popup]
             .into_iter()
             .flatten()
@@ -517,7 +517,7 @@ impl Application for Bars {
         );
         frame.draw_text(&status, origin, area, &self.theme);
         self.describe(frame, area, &status);
-        self.which_key.draw(frame, area, &self.theme);
+        self.key_hint.draw(frame, area, &self.theme);
         if let Some(rect) = self.app_menu.draw(frame, bounds, &self.theme) {
             self.focus.register(APP_MENU_FOCUS, rect);
         }
@@ -575,7 +575,7 @@ fn main() -> Result<(), Error> {
         tabs: TabStrip::new(),
         theme,
         title_bar: TitleBar::new(TITLE).with_menu_button(),
-        which_key: WhichKey::new(),
+        key_hint: KeyHint::new(),
         window: None,
     };
     for _ in 0..START_TABS {

@@ -130,7 +130,7 @@ impl Editor {
 
     /// The keys that may follow the keys pending in `view` (the keys that
     /// start a binding when none are pending), in its mode, sorted by
-    /// notation, for a which-key popup; empty for a view the editor lacks.
+    /// notation, for a key hint; empty for a view the editor lacks.
     pub fn key_hints(&self, view: ViewId) -> Vec<KeyHint> {
         let Some(state) = self.views.get(view) else {
             return Vec::new();

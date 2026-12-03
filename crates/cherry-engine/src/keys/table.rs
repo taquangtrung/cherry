@@ -210,7 +210,7 @@ impl KeyTable {
     }
 
     /// The title of the binding with `id`, for showing a dispatched id, a
-    /// which-key [`Continuation`](crate::keys::Continuation), or a describe-key
+    /// key hint [`Continuation`](crate::keys::Continuation), or a describe-key
     /// answer by name.
     pub fn title(&self, id: &str) -> Option<&'static str> {
         self.entry(id).map(|entry| entry.binding.title)
@@ -530,7 +530,7 @@ mod tests {
     }
 
     #[test]
-    fn test_which_key_rows_pair_each_continuation_with_its_title() {
+    fn test_key_hint_rows_pair_each_continuation_with_its_title() {
         let table = table();
         let keymap = keymap(&table);
         let active = keymap.active(&[LAYER]);

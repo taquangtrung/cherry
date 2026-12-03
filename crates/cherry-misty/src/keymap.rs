@@ -1,7 +1,7 @@
 //! The keymap adapter: for an app that resolves its keys with Cherry's
 //! keymap, [`bind`] binds a [`CommandRegistry`]'s keys into a
-//! `cherry_engine::keys::Keymap`, [`which_key_entries`] turns the continuations of
-//! a pending prefix into [`WhichKeyEntry`] rows, and [`to_keys`] turns
+//! `cherry_engine::keys::Keymap`, [`key_hint_entries`] turns the continuations of
+//! a pending prefix into [`KeyHintEntry`] rows, and [`to_keys`] turns
 //! Cherry keys (a resolver's pending prefix) into misty keys. Single keys
 //! convert with [`crate::keys`].
 
@@ -9,7 +9,7 @@ use std::hash::Hash;
 
 use cherry_engine::keys::{BindError, Continuation, Keymap};
 use misty::Key;
-use misty::widgets::{CommandRegistry, KeyScope, WhichKeyEntry};
+use misty::widgets::{CommandRegistry, KeyHintEntry, KeyScope};
 
 use super::keys::{from_cherry, to_cherry};
 
@@ -52,20 +52,20 @@ pub fn bind<L: Copy + Eq + Hash>(
     Ok(())
 }
 
-/// The which-key rows of `continuations`, as a Cherry keymap's help data
+/// The key hint rows of `continuations`, as a Cherry keymap's help data
 /// lists them, each titled by `title` of its command; a key that only
 /// leads to more keys is titled "more keys".
-pub fn which_key_entries<C>(
+pub fn key_hint_entries<C>(
     continuations: &[Continuation<'_, C>],
     title: impl Fn(&C) -> String,
-) -> Vec<WhichKeyEntry> {
+) -> Vec<KeyHintEntry> {
     continuations
         .iter()
         .map(|continuation| {
             let title = continuation
                 .command
                 .map_or_else(|| MORE_KEYS_TITLE.to_owned(), &title);
-            WhichKeyEntry::new(from_cherry(continuation.key), title, continuation.continues)
+            KeyHintEntry::new(from_cherry(continuation.key), title, continuation.continues)
         })
         .collect()
 }
@@ -81,8 +81,8 @@ pub fn to_keys(keys: &[cherry_engine::keys::Key]) -> Vec<Key> {
 
 #[cfg(test)]
 mod tests {
-    use misty::widgets::Command;
     use misty::parse_key_sequence;
+    use misty::widgets::Command;
 
     use super::*;
 
@@ -131,12 +131,12 @@ mod tests {
     }
 
     #[test]
-    fn test_which_key_rows_title_commands_and_mark_prefixes() {
+    fn test_key_hint_rows_title_commands_and_mark_prefixes() {
         let registry = CommandRegistry::new(COMMANDS).expect("a valid table");
         let keymap = keymap(&registry, KeyScope::All);
         let layers = [()];
         let active = keymap.active(&layers);
-        let entries = which_key_entries(&active.continuations(&theirs("g")), |id| {
+        let entries = key_hint_entries(&active.continuations(&theirs("g")), |id| {
             registry
                 .command(id)
                 .map_or(*id, |command| command.title)
@@ -146,8 +146,8 @@ mod tests {
         assert_eq!(
             entries,
             [
-                WhichKeyEntry::new(key("g"), "Top", false),
-                WhichKeyEntry::new(key("z"), MORE_KEYS_TITLE, true),
+                KeyHintEntry::new(key("g"), "Top", false),
+                KeyHintEntry::new(key("z"), MORE_KEYS_TITLE, true),
             ]
         );
         assert_eq!(

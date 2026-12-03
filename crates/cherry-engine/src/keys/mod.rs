@@ -20,7 +20,7 @@
 //!   and from it fills a keymap layer, lists help rows, and applies the
 //!   user's overrides.
 //! - [`ActiveLayers`] answers help: the [`Continuation`]s of a pending prefix
-//!   (which-key), the command a sequence runs (describe-key), and the
+//!   (a key hint), the command a sequence runs (describe-key), and the
 //!   sequences that run a command (where-is).
 
 mod key;

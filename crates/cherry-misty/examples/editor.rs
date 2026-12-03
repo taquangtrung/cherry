@@ -17,7 +17,7 @@
 //! cursor from the document's words in a popup menu (`C-n` and `C-p`
 //! step through it). Lines over the width limit are marked with a warning
 //! undercurl past the limit and a sign in the sign column. A key prefix
-//! left waiting (`g`, `Z`, `"`, or `C-x` in Insert mode) opens a which-key
+//! left waiting (`g`, `Z`, `"`, or `C-x` in Insert mode) opens a key hint
 //! popup listing the editor's own continuations and what each runs.
 //!
 //! ```sh
@@ -36,8 +36,14 @@ use cherry_misty::engine::{
 };
 use cherry_misty::keys::from_cherry;
 use cherry_misty::{EditorClipboard, EditorResponse, EditorView};
-use misty::{AppContext, Application, Decorations, Error, Frame, ImeFocus, Input, Key, Notice, Notifier, Routing, Size, Span, Strings, StyledText, SystemClipboard, Theme, ThemeToken, Widget, WindowId, WindowOptions, key_label};
-use misty::widgets::{ModeBadge, StatusBar, StatusLine, TitleBar, TitleBarResponse, WhichKey, WhichKeyEntry};
+use misty::widgets::{
+    KeyHint, KeyHintEntry, ModeBadge, StatusBar, StatusLine, TitleBar, TitleBarResponse,
+};
+use misty::{
+    AppContext, Application, Decorations, Error, Frame, ImeFocus, Input, Key, Notice, Notifier,
+    Routing, Size, Span, Strings, StyledText, SystemClipboard, Theme, ThemeToken, Widget, WindowId,
+    WindowOptions, key_label,
+};
 
 // ========================================================================
 // Constants
@@ -62,7 +68,7 @@ const LONG_LINES: &str = "long-lines";
 /// The sign marking a long line.
 const LONG_LINE_SIGN: &str = ">";
 
-/// What the which-key popup says of a key that only leads to more keys.
+/// What the key hint says of a key that only leads to more keys.
 const MORE_KEYS: &str = "more keys";
 
 // ========================================================================
@@ -88,7 +94,7 @@ struct EditorApp {
     /// The window's title bar.
     title_bar: TitleBar,
     /// The popup listing what may follow a waiting key prefix.
-    which_key: WhichKey,
+    key_hint: KeyHint,
     /// The open window, once it is open.
     window: Option<WindowId>,
 }
@@ -157,7 +163,7 @@ impl EditorApp {
             status_bar: StatusBar::new(),
             theme: Theme::dark(),
             title_bar: TitleBar::new(title),
-            which_key: WhichKey::new(),
+            key_hint: KeyHint::new(),
             window: None,
         }
     }
@@ -212,7 +218,7 @@ impl EditorApp {
         }
     }
 
-    /// Tells the which-key popup the view's pending keys and the editor's
+    /// Tells the key hint the view's pending keys and the editor's
     /// continuations of them, titled by the commands they run.
     fn follow_pending(&mut self, cx: &mut AppContext<'_, ()>) {
         let view = self.editor_view.view();
@@ -234,10 +240,10 @@ impl EditorApp {
                     (None, Some(command)) => command.as_str().to_owned(),
                     (None, None) => MORE_KEYS.to_owned(),
                 };
-                WhichKeyEntry::new(from_cherry(hint.key), title, hint.continues)
+                KeyHintEntry::new(from_cherry(hint.key), title, hint.continues)
             })
             .collect();
-        if let (true, Some(window)) = (self.which_key.set_pending(&prefix, entries), self.window) {
+        if let (true, Some(window)) = (self.key_hint.set_pending(&prefix, entries), self.window) {
             cx.event_cx(window).request_redraw();
         }
     }
@@ -335,7 +341,7 @@ impl Application for EditorApp {
         }
         // A prefix that timed out is no longer pending.
         self.follow_pending(cx);
-        let which_key_deadline = self.which_key.about_to_wait(&mut cx.event_cx(window));
+        let key_hint_deadline = self.key_hint.about_to_wait(&mut cx.event_cx(window));
         // Messages go when their time is up, and the bar shows what is left.
         if self.notifier.toasts_mut().expire(Instant::now()) {
             cx.event_cx(window).request_redraw();
@@ -343,7 +349,7 @@ impl Application for EditorApp {
         let flash_deadline = self.notifier.toasts().next_expiry();
         let caret = self.editor_view.ime_area(&self.editor);
         self.ime.follow(&mut cx.event_cx(window), caret);
-        [wait.deadline, which_key_deadline, flash_deadline]
+        [wait.deadline, key_hint_deadline, flash_deadline]
             .into_iter()
             .flatten()
             .min()
@@ -361,7 +367,7 @@ impl Application for EditorApp {
         self.editor_view
             .lend(&mut self.editor)
             .draw(frame, text_area, &self.theme);
-        self.which_key.draw(frame, text_area, &self.theme);
+        self.key_hint.draw(frame, text_area, &self.theme);
     }
 }
 

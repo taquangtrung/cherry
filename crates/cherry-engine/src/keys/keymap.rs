@@ -39,7 +39,7 @@
 //!
 //! [`ActiveLayers`] also answers the questions help asks, under the same
 //! rules the resolver follows: what can follow a pending prefix (for a
-//! which-key popup), which command a sequence runs (describe-key), and which
+//! key hint), which command a sequence runs (describe-key), and which
 //! sequences run a command (where-is). A binding hidden by a higher layer is
 //! never reported.
 
@@ -130,7 +130,7 @@ impl<'a, L: Eq + Hash, C: PartialEq> ActiveLayers<'a, L, C> {
     /// The keys that may follow `prefix`, sorted by their notation, each with
     /// what it leads to; empty unless `prefix` leaves the resolver pending.
     /// The empty prefix lists the keys that start a binding. This is the data
-    /// of a which-key popup.
+    /// of a key hint.
     pub fn continuations(&self, prefix: &[Key]) -> Vec<Continuation<'a, C>> {
         if !self.is_pending(prefix) {
             return Vec::new();
