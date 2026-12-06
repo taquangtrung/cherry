@@ -1,4 +1,4 @@
-//! TextMate highlighting through iris, behind the `syntax-textmate`
+//! TextMate highlighting through syntactic, behind the `syntax-textmate`
 //! feature: the grammars VS Code ships (some eighty languages, embedded
 //! ones included), tokenized as VS Code does, for any file the bundled
 //! tree-sitter grammars do not cover. A TextMate grammar colors a line
@@ -22,7 +22,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-use iris::{
+use syntactic::{
     Bracket, Brackets, Folding, Grammar, Indent, Language, LanguageConfig, Languages, LineState,
     Registry, Token, Tokenizer, fold_by_brackets, fold_by_indentation,
 };
@@ -41,7 +41,7 @@ use super::style::{NamedStyle, ScopeStyle};
 // Constants
 // ========================================================================
 
-/// iris's id for Markdown, whose lines go through its passes.
+/// syntactic's id for Markdown, whose lines go through its passes.
 const MARKDOWN: &str = "markdown";
 
 /// The longest line, in bytes, read through its grammar: a grammar takes
@@ -299,7 +299,7 @@ impl TextMateGrammars {
     }
 
     /// The id of the language a file at `path`, its first line
-    /// `first_line`, is in; `None` for none iris knows.
+    /// `first_line`, is in; `None` for none syntactic knows.
     pub fn language_id(&self, path: impl AsRef<Path>, first_line: &str) -> Option<&str> {
         self.languages
             .detect(path, first_line)

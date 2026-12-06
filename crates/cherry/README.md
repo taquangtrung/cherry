@@ -38,7 +38,7 @@ Any other host feeds the editor keys and paints the rows it produces itself; the
 | --- | --- |
 | `misty` (default) | `cherry::misty`: the editor as a misty widget, misty's keys resolved by Cherry's keymap. |
 | `serde` | Serialize and Deserialize for saved undo histories and keymap files. |
-| `syntax-textmate` (default) | TextMate highlighting of every language iris knows (`syntax::TextMateGrammars`), drawn in the theme's syntax colors on misty. Pure Rust. |
+| `syntax-textmate` (default) | TextMate highlighting of every language syntactic knows (`syntax::TextMateGrammars`), drawn in the theme's syntax colors on misty. Pure Rust. |
 | `syntax` | The `syntax` module: tree-sitter highlighting and text objects with all five bundled grammars, drawn in the theme's syntax colors on misty. |
 | `syntax-json`, `syntax-markdown`, `syntax-python`, `syntax-rust`, `syntax-toml` | One bundled grammar each, with the `syntax` module. |
 | `syntax-engine` | The `syntax` module without a bundled grammar, for an app that brings its own. |

@@ -1,7 +1,7 @@
 //! Languages: the grammars bundled behind features, how a file's extension
 //! picks one, and what each knows of its structure for text objects.
 
-use iris::tree_sitter::Language as Grammar;
+use syntactic::tree_sitter::Language as Grammar;
 
 // ========================================================================
 // Data Structures

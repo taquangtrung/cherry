@@ -70,11 +70,11 @@ pub(crate) fn highlight_id(capture: &str) -> Option<HighlightId> {
     u16::try_from(index).ok().map(HighlightId::new)
 }
 
-/// The [`HIGHLIGHT_NAMES`] as iris resolves a capture's name to them, the
+/// The [`HIGHLIGHT_NAMES`] as syntactic resolves a capture's name to them, the
 /// index of a name its [`HighlightId`].
-pub(crate) fn resolver() -> &'static iris::Highlighter {
-    static RESOLVER: OnceLock<iris::Highlighter> = OnceLock::new();
-    RESOLVER.get_or_init(|| iris::Highlighter::new(HIGHLIGHT_NAMES))
+pub(crate) fn resolver() -> &'static syntactic::Highlighter {
+    static RESOLVER: OnceLock<syntactic::Highlighter> = OnceLock::new();
+    RESOLVER.get_or_init(|| syntactic::Highlighter::new(HIGHLIGHT_NAMES))
 }
 
 // ========================================================================

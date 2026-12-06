@@ -39,7 +39,7 @@ syntax-markdown = ["syntax-engine", "cherry-engine/syntax-markdown"]
 syntax-python = ["syntax-engine", "cherry-engine/syntax-python"]
 syntax-rust = ["syntax-engine", "cherry-engine/syntax-rust"]
 syntax-toml = ["syntax-engine", "cherry-engine/syntax-toml"]
-# TextMate highlighting of every other language, through iris.
+# TextMate highlighting of every other language, through syntactic.
 syntax-textmate = ["cherry-engine/syntax-textmate"]
 
 [dependencies]

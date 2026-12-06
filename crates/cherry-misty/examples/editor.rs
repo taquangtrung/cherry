@@ -401,7 +401,7 @@ fn highlight(editor: &mut Editor, document: DocumentId, path: &Path, notifier: &
         .and_then(|extension| extension.to_str())
         .and_then(Language::from_extension);
     let Some(language) = language else {
-        // Every other language: VS Code's TextMate grammars, through iris,
+        // Every other language: VS Code's TextMate grammars, through syntactic,
         // with the language's comments, pairs, Enter, and folds.
         TextMateGrammars::new().configure(editor, document, path);
         return;

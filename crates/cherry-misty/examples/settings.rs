@@ -214,7 +214,7 @@ impl Application for Demo {
         let hint = |id: &str| {
             self.prefs
                 .registry
-                .key_hint(id, &Strings::default())
+                .chord_hint(id, &Strings::default())
                 .unwrap_or_default()
         };
         let lines = [

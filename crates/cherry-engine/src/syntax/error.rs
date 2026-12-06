@@ -14,5 +14,5 @@ pub enum SyntaxError {
     /// The grammar was generated for another tree-sitter version, or one
     /// of its queries does not compile against it.
     #[error(transparent)]
-    Grammar(#[from] iris::Error),
+    Grammar(#[from] syntactic::Error),
 }

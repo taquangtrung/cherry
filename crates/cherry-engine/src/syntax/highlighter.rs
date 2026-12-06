@@ -1,4 +1,4 @@
-//! The highlighter: a tree-sitter parse of one document, an iris
+//! The highlighter: a tree-sitter parse of one document, an syntactic
 //! [`SyntaxTree`], kept current by reparsing incrementally on every change
 //! the editor reports, queried for the highlighted spans in sight and for
 //! structural text objects. What a grammar embeds (a Markdown fence's
@@ -10,8 +10,8 @@ use std::iter;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use iris::tree_sitter::{InputEdit, Node, Point};
-use iris::{SyntaxTree, TreeSitterGrammar};
+use syntactic::tree_sitter::{InputEdit, Node, Point};
+use syntactic::{SyntaxTree, TreeSitterGrammar};
 
 use crate::{ChangeSet, Document, HighlightId, HighlightSpan, Highlighter};
 
@@ -123,7 +123,7 @@ impl Highlighter for SyntaxHighlighter {
                 document.byte_to_char(node.start_byte())..document.byte_to_char(node.end_byte());
             iter::once(document.slice(chars).into_bytes())
         };
-        // Outer spans first, inner ones after so they win, as iris orders
+        // Outer spans first, inner ones after so they win, as syntactic orders
         // them.
         self.syntax
             .highlights(source, bytes)

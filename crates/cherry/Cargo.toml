@@ -26,7 +26,7 @@ todo = "warn"
 
 [features]
 # By default: Cherry on misty, and TextMate highlighting of every language
-# iris knows (pure Rust, no C build).
+# syntactic knows (pure Rust, no C build).
 default = ["misty", "syntax-textmate"]
 # Cherry on misty, as `cherry::misty`; without it, Cherry builds no toolkit.
 misty = ["dep:cherry-misty"]
@@ -44,7 +44,7 @@ syntax-markdown = ["syntax-engine", "cherry-engine/syntax-markdown", "cherry-mis
 syntax-python = ["syntax-engine", "cherry-engine/syntax-python", "cherry-misty?/syntax-python"]
 syntax-rust = ["syntax-engine", "cherry-engine/syntax-rust", "cherry-misty?/syntax-rust"]
 syntax-toml = ["syntax-engine", "cherry-engine/syntax-toml", "cherry-misty?/syntax-toml"]
-# TextMate highlighting of every other language, through iris.
+# TextMate highlighting of every other language, through syntactic.
 syntax-textmate = ["cherry-engine/syntax-textmate", "cherry-misty?/syntax-textmate"]
 
 [dependencies]

@@ -22,7 +22,7 @@ use cherry_misty::engine::keys::{Keymap, Resolution, Resolver};
 use cherry_misty::keymap;
 use cherry_misty::keys::to_cherry;
 use misty::{AppContext, Application, Decorations, Error, EventCx, Frame, ImeFocus, Input, Point, Rect, Size, Widget, WindowId, WindowOptions, picker};
-use misty::widgets::{Command, CommandRegistry, KeyScope, QuickPick, TitleBar, TitleBarResponse, command_palette};
+use misty::widgets::{Command, CommandRegistry, KeyScope, Picker, TitleBar, TitleBarResponse, command_palette};
 use misty::{LabelFont, Shape, Span, StyledText, Theme, ThemeToken};
 
 // ========================================================================
@@ -100,7 +100,7 @@ struct Palette {
     /// What was last chosen, for the status line.
     last_choice: String,
     /// The open picker, if any.
-    picker: Option<Picker>,
+    picker: Option<OpenPicker>,
     /// Every command and its keys.
     registry: CommandRegistry,
     /// Turns keys into commands, one sequence at a time.
@@ -123,11 +123,11 @@ enum Layer {
 }
 
 /// The open picker.
-enum Picker {
+enum OpenPicker {
     /// The command palette, handing back command ids.
-    Commands(QuickPick<&'static str>),
+    Commands(Picker<&'static str>),
     /// The long list, handing back item indices.
-    Items(QuickPick<usize>),
+    Items(Picker<usize>),
 }
 
 /// What a picker's response asks of the app.
@@ -162,7 +162,7 @@ impl Palette {
         match id {
             INCREMENT => self.counter += 1,
             OPEN_ITEMS => {
-                if !matches!(self.picker, Some(Picker::Items(_))) {
+                if !matches!(self.picker, Some(OpenPicker::Items(_))) {
                     let rows = self
                         .item_names
                         .iter()
@@ -173,18 +173,18 @@ impl Palette {
                         picker::FixedSource::new("items", "Go to Item", rows, "Go", |key| {
                             usize::try_from(key.0).ok()
                         });
-                    let session = picker::Picker::open(
+                    let session = picker::PickerSession::open(
                         Box::new(source),
                         picker::PickerMemory::default(),
                         cx.waker(),
                     );
-                    self.picker = Some(Picker::Items(QuickPick::new(session)));
+                    self.picker = Some(OpenPicker::Items(Picker::new(session)));
                 }
             }
             OPEN_PALETTE => {
                 // Opening it again while it is open keeps the query.
-                if !matches!(self.picker, Some(Picker::Commands(_))) {
-                    self.picker = Some(Picker::Commands(command_palette(
+                if !matches!(self.picker, Some(OpenPicker::Commands(_))) {
+                    self.picker = Some(OpenPicker::Commands(command_palette(
                         cx.waker(),
                         &self.registry,
                         &self.theme,
@@ -261,10 +261,10 @@ impl Palette {
     /// input while it is open.
     fn picker_input(&mut self, cx: &mut EventCx<'_>, input: &Input) -> PickerOutcome {
         match &mut self.picker {
-            Some(Picker::Commands(picker)) => {
+            Some(OpenPicker::Commands(picker)) => {
                 outcome(picker.handle(input, cx), PickerOutcome::Command)
             }
-            Some(Picker::Items(picker)) => outcome(picker.handle(input, cx), PickerOutcome::Item),
+            Some(OpenPicker::Items(picker)) => outcome(picker.handle(input, cx), PickerOutcome::Item),
             None => PickerOutcome::Passed,
         }
     }
@@ -313,8 +313,8 @@ impl Application for Palette {
         let again = self.window.and_then(|window| {
             let cx = &mut cx.event_cx(window);
             match &mut self.picker {
-                Some(Picker::Commands(picker)) => picker.about_to_wait(cx),
-                Some(Picker::Items(picker)) => picker.about_to_wait(cx),
+                Some(OpenPicker::Commands(picker)) => picker.about_to_wait(cx),
+                Some(OpenPicker::Items(picker)) => picker.about_to_wait(cx),
                 None => None,
             }
         });
@@ -325,8 +325,8 @@ impl Application for Palette {
         self.run_resolutions(cx, settled);
         if let Some(window) = self.window {
             let caret = match &self.picker {
-                Some(Picker::Commands(picker)) => picker.cursor_area(),
-                Some(Picker::Items(picker)) => picker.cursor_area(),
+                Some(OpenPicker::Commands(picker)) => picker.cursor_area(),
+                Some(OpenPicker::Items(picker)) => picker.cursor_area(),
                 None => None,
             };
             self.ime.follow(&mut cx.event_cx(window), caret);
@@ -371,8 +371,8 @@ impl Application for Palette {
             frame.draw_text(line, Point::new(x, y), clip, &self.theme);
         }
         match &mut self.picker {
-            Some(Picker::Commands(picker)) => picker.draw(frame, bounds, &self.theme),
-            Some(Picker::Items(picker)) => picker.draw(frame, bounds, &self.theme),
+            Some(OpenPicker::Commands(picker)) => picker.draw(frame, bounds, &self.theme),
+            Some(OpenPicker::Items(picker)) => picker.draw(frame, bounds, &self.theme),
             None => {}
         }
     }

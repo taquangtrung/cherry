@@ -1,9 +1,9 @@
 //! How a TextMate highlighter turns the scopes text sits in into a
 //! [`HighlightId`]: Cherry's [`HIGHLIGHT_NAMES`](crate::syntax::HIGHLIGHT_NAMES)
 //! by default, or a host's own, such as the rules of a VS Code theme matched
-//! with `iris::ScopeRules`.
+//! with `syntactic::ScopeRules`.
 
-use iris::HIGHLIGHT_NAMES;
+use syntactic::HIGHLIGHT_NAMES;
 
 use crate::HighlightId;
 
@@ -13,7 +13,7 @@ use super::names::highlight_id;
 // Constants
 // ========================================================================
 
-/// iris's highlight names Cherry's names call otherwise; every other name
+/// syntactic's highlight names Cherry's names call otherwise; every other name
 /// maps to Cherry's by its longest listed prefix of whole parts.
 const RENAMED: &[(&str, &str)] = &[
     ("markup.heading", "text.title"),
@@ -49,14 +49,14 @@ pub trait ScopeStyle: Send + Sync {
 // Data Structures
 // ========================================================================
 
-/// Cherry's own style: scopes resolved to iris's highlight names, each
+/// Cherry's own style: scopes resolved to syntactic's highlight names, each
 /// named as Cherry's [`HIGHLIGHT_NAMES`](crate::syntax::HIGHLIGHT_NAMES)
 /// call it.
 pub(crate) struct NamedStyle {
-    /// The Cherry id of each of iris's highlight names, by index.
+    /// The Cherry id of each of syntactic's highlight names, by index.
     ids: Vec<Option<HighlightId>>,
-    /// Resolves scopes to iris's highlight names.
-    names: iris::Highlighter,
+    /// Resolves scopes to syntactic's highlight names.
+    names: syntactic::Highlighter,
 }
 
 // ========================================================================
@@ -75,7 +75,7 @@ impl NamedStyle {
             .collect();
         Self {
             ids,
-            names: iris::Highlighter::new(HIGHLIGHT_NAMES),
+            names: syntactic::Highlighter::new(HIGHLIGHT_NAMES),
         }
     }
 }

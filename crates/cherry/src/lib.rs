@@ -16,7 +16,7 @@
 //! undo histories and keymap files. The [`syntax`] module, whose
 //! highlights the misty widget draws in the theme's syntax colors, comes
 //! with `syntax-textmate` (on by default: TextMate highlighting through
-//! iris) and with `syntax` (or one grammar of it, such as `syntax-rust`:
+//! syntactic) and with `syntax` (or one grammar of it, such as `syntax-rust`:
 //! tree-sitter highlighting and text objects).
 //!
 //! ```

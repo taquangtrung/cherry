@@ -77,7 +77,7 @@ for request in editor.take_requests() {
 | `cherry::keys` | Keys, multi-key sequences, and key tables, independent of any window toolkit. |
 | `cherry::markup` | Markdown conceals, per-format outlines, and Markdown writing commands. |
 | `cherry::misty` | The editor as a misty widget, misty's keys resolved by Cherry's keymap, behind the default `misty` feature. |
-| `cherry::syntax` | Tree-sitter highlighting and text objects for Rust, Python, JSON, TOML, and Markdown, and TextMate highlighting of some ninety languages through iris (`TextMateGrammars`), behind the `syntax` feature; `syntax-json`, `syntax-markdown`, `syntax-python`, `syntax-rust`, and `syntax-toml` pick tree-sitter grammars one by one, `syntax-textmate`, on by default, the TextMate grammars. |
+| `cherry::syntax` | Tree-sitter highlighting and text objects for Rust, Python, JSON, TOML, and Markdown, and TextMate highlighting of some ninety languages through syntactic (`TextMateGrammars`), behind the `syntax` feature; `syntax-json`, `syntax-markdown`, `syntax-python`, `syntax-rust`, and `syntax-toml` pick tree-sitter grammars one by one, `syntax-textmate`, on by default, the TextMate grammars. |
 
 ## License
 

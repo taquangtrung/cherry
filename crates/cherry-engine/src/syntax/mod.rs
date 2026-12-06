@@ -1,6 +1,6 @@
 //! Syntax for the Cherry editor: tree-sitter highlighting and structural
 //! text objects, with grammars bundled behind features, and TextMate
-//! highlighting of every other language through iris.
+//! highlighting of every other language through syntactic.
 //!
 //! - [`SyntaxHighlighter`] parses one document in one [`Language`] and is
 //!   a [`crate::Highlighter`]: the editor tells it of every change, which
@@ -13,7 +13,7 @@
 //!   highlighter.
 //! - With the `syntax-textmate` feature, [`TextMateGrammars`] makes a
 //!   [`TextMateHighlighter`] for a file in any of the some ninety languages
-//!   iris's TextMate grammars cover, its spans named with the same
+//!   syntactic's TextMate grammars cover, its spans named with the same
 //!   [`HIGHLIGHT_NAMES`].
 //!
 //! None of this is on in this crate by default; the `cherry` crate turns
