@@ -148,6 +148,11 @@ pub struct EditorOptions {
     /// operator they keep to the line, so `dl` at a line's end still
     /// deletes its last character.
     pub char_motions_cross_lines: bool,
+    /// Whether, in a view that wraps, `j` and `k` (and the arrows) move by
+    /// display lines, the screen rows a line wraps onto, and `gj` and `gk`
+    /// by whole lines, the other way round from Vim. After an operator,
+    /// `j` and `k` still take whole lines.
+    pub display_line_motions: bool,
     /// Whether `H` and `L` go to the very top and bottom rows of the view
     /// (a count's row from there), inside the scroll margin, the view left
     /// where it is until the cursor moves on; otherwise they stop at the
@@ -256,10 +261,6 @@ pub struct EditorOptions {
     /// The cells a line refilled by `gq` holds at most; zero is taken as
     /// one.
     pub text_width: usize,
-    /// Whether, in a view that wraps, `j` and `k` (and the arrows) move by
-    /// screen rows and `gj` and `gk` by lines, the other way round from
-    /// Vim. After an operator, `j` and `k` still take whole lines.
-    pub up_down_by_screen_rows: bool,
     /// Whether a line wider than the viewport continues on the next row
     /// (soft wrap) instead of running off the right edge, which then
     /// scrolls horizontally to follow the cursor.
@@ -316,7 +317,7 @@ impl EditorOptions {
 impl Default for EditorOptions {
     /// The Cherry editing style, auto-indent, incremental search, and matching brackets on and
     /// auto-pairs, automatic completion (after two word characters, at
-    /// once, when turned on), break indent, character motions crossing lines, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and up and down by screen rows off, a key timeout of one second for
+    /// once, when turned on), break indent, character motions crossing lines, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and display line motions off, a key timeout of one second for
     /// ambiguous sequences only,
     /// line numbers and the sign column off,
     /// a scroll margin of 3, tab stops every 4 cells, a text width of 79, indenting by the tab width with tabs,
@@ -335,6 +336,7 @@ impl Default for EditorOptions {
             conceal: ConcealMode::RevealCursorLine,
             continue_comments: false,
             continue_lists: false,
+            display_line_motions: false,
             edge_row_motions: false,
             editing_style: EditingStyle::Cherry,
             escape_drops_prefix: false,
@@ -357,7 +359,6 @@ impl Default for EditorOptions {
             tab_width: DEFAULT_TAB_WIDTH,
             text_width: DEFAULT_TEXT_WIDTH,
             unnamed_clipboard: false,
-            up_down_by_screen_rows: false,
             wrap: false,
             wrap_mode: WrapMode::Words,
         }
