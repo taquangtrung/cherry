@@ -15,7 +15,7 @@ use misty::{CellMetrics, Frame, Paint, Point, Preedit, Rect, Rgb, Rgba, Stroke, 
 use misty::grid::{Attributes, CellBuffer, CellColor, CellSource, CellWidth, UnderlineStyle, char_width, text_width};
 
 use super::completion::draw_completion;
-use super::{BracketLook, EditorView, HighlightStyle, ViewLayout, scrollbar};
+use super::{EditorView, HighlightStyle, Looks, MarkLook, ViewLayout, scrollbar};
 
 // ========================================================================
 // Constants
@@ -41,6 +41,11 @@ const GUIDE_FADE: f32 = 0.6;
 /// How thick the outline around a lit occurrence of a word, or a matching
 /// bracket, is drawn, in logical pixels.
 const OUTLINE_WIDTH: f32 = 1.0;
+
+/// How far an outline sits inside its row at the top and the bottom, in
+/// logical pixels, so outlines on lines one under the other leave a gap
+/// between them rather than read as one thick line.
+const OUTLINE_INSET: f32 = 1.0;
 
 /// How wide the bar down a changed line's sign cell is drawn, and how
 /// thick the tick where lines were deleted, in logical pixels.
@@ -112,7 +117,7 @@ pub(super) enum MarkKind {
     /// named by the language server: outlined in the muted color.
     Occurrence,
     /// The bracket at the cursor or the one matching it, drawn as
-    /// [`BracketLook::Border`]: outlined in the muted color, one cell to a
+    /// [`MarkLook::Border`]: outlined in the muted color, one cell to a
     /// box, so `()` reads as two brackets.
     Bracket,
 }
@@ -164,6 +169,7 @@ impl EditorView {
             }
         }
         let thickness = (OUTLINE_WIDTH * scale_factor).round().max(1.0);
+        let outline_inset = (OUTLINE_INSET * scale_factor).round();
         let bar = (CHANGE_BAR_WIDTH * scale_factor).round().max(1.0);
         for mark in marks {
             let left = (origin.x + mark.cols.start as f32 * metrics.width).round();
@@ -197,6 +203,8 @@ impl EditorView {
                 }
                 MarkKind::Bracket | MarkKind::Occurrence => {
                     let color = occurrence_color(theme);
+                    let (top, bottom) = (top + outline_inset, bottom - outline_inset);
+                    let height = bottom - top;
                     for edge in [
                         Rect::new(left, top, width, thickness),
                         Rect::new(left, bottom - thickness, width, thickness),
@@ -277,7 +285,7 @@ impl EditorView {
             cursor,
             theme,
             &highlights,
-            self.bracket_look,
+            self.looks,
             &mut self.next,
             &mut self.next_marks,
         );
@@ -306,7 +314,7 @@ impl EditorView {
                 cursor,
                 theme,
                 &highlights,
-                self.bracket_look,
+                self.looks,
                 &mut self.prompt_cells,
                 &mut Vec::new(),
             );
@@ -506,16 +514,16 @@ pub(super) fn is_guide(cell: &misty::grid::Cell) -> bool {
 
 /// Writes `surface` and `cursor` into `cells`, sized to match, Cherry's
 /// styles mapped to `theme`'s colors and highlighted text drawn as
-/// `highlights` says, indexed by highlight id, matching brackets as
-/// `brackets` says, and the marks drawn over them into `marks`: the runs
-/// of cells that are occurrences of a word, outlined brackets, and the
-/// sign column's cells by changed lines.
+/// `highlights` says, indexed by highlight id, lit brackets and
+/// occurrences as `looks` says, and the marks drawn over them into
+/// `marks`: the runs of cells that are outlined occurrences of a word,
+/// outlined brackets, and the sign column's cells by changed lines.
 pub(super) fn fill_cells(
     surface: &Surface,
     cursor: Option<cherry_engine::Cursor>,
     theme: &Theme,
     highlights: &[HighlightStyle],
-    brackets: BracketLook,
+    looks: Looks,
     cells: &mut CellBuffer,
     marks: &mut Vec<Mark>,
 ) {
@@ -524,7 +532,8 @@ pub(super) fn fill_cells(
     marks.clear();
     for row in 0..rows {
         // An outlined bracket keeps the background it would have without
-        // being one: the cursor line's, where the row is the cursor's line.
+        // being one: the cursor line's, where the row is the cursor's line;
+        // a filled occurrence fills only such a background.
         let on_cursor_line = (0..cols).any(|col| {
             surface
                 .cell(col, row)
@@ -535,11 +544,16 @@ pub(super) fn fill_cells(
             let Some(painted) = surface.cell(col, row) else {
                 continue;
             };
-            let outlined = brackets == BracketLook::Border
-                && painted.style == cherry_engine::Style::MatchingBracket;
-            let mark = match outlined {
-                true => Some(MarkKind::Bracket),
-                false => mark_kind(painted, theme),
+            let bracket = painted.style == cherry_engine::Style::MatchingBracket;
+            let outlined = bracket && looks.brackets == MarkLook::Border;
+            let kind = mark_kind(painted, theme);
+            let occurrence = !bracket && kind == Some(MarkKind::Occurrence);
+            let filled = occurrence && looks.occurrences == MarkLook::Background;
+            let mark = match (outlined, bracket, filled) {
+                (true, ..) => Some(MarkKind::Bracket),
+                // A bracket filled, or an occurrence filled, has no outline.
+                (false, true, _) | (false, _, true) => None,
+                (false, false, false) => kind,
             };
             if let Some(kind) = mark {
                 let (row, col) = (usize::from(row), usize::from(col));
@@ -570,11 +584,15 @@ pub(super) fn fill_cells(
             };
             let mut chars = symbol.chars();
             let mut style = cell_style(painted, theme, highlights);
+            let plain = match on_cursor_line {
+                true => CellColor::Rgb(theme.cursor_line),
+                false => CellColor::Default,
+            };
             if outlined {
-                style.background = match on_cursor_line {
-                    true => CellColor::Rgb(theme.cursor_line),
-                    false => CellColor::Default,
-                };
+                style.background = plain;
+            }
+            if filled && style.background == plain {
+                style.background = CellColor::Rgb(theme.border);
             }
             if guide {
                 style.attributes = style.attributes | Attributes::CONCEAL;
@@ -780,7 +798,7 @@ pub(super) fn guide_color(theme: &Theme) -> Rgb {
 /// The color occurrences of a word are outlined in under `theme`: its
 /// muted color, so the other uses of a word show without pulling the eye
 /// from the cursor.
-fn occurrence_color(theme: &Theme) -> Rgb {
+pub(super) fn occurrence_color(theme: &Theme) -> Rgb {
     theme.muted
 }
 
