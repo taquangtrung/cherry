@@ -186,7 +186,8 @@ impl<'a> Lit<'a> {
             })
             .flatten()
             .collect();
-        let occurrences = match options.light_occurrences {
+        let lit = options.light_occurrences && view.lights_occurrences(options.occurrence_delay);
+        let occurrences = match lit {
             true => lit_occurrences(document, view.cursor(), scroll.line, rows),
             false => Vec::new(),
         };
@@ -1012,6 +1013,8 @@ fn line_number(options: &EditorOptions, line: usize, cursor_line: usize) -> usiz
 #[cfg(test)]
 mod tests {
 
+    use std::time::Duration;
+
     use super::*;
     use crate::decoration::Inlay;
     use crate::decoration::{ChangedLine, GutterLane, Sign, VirtualLine};
@@ -1337,6 +1340,41 @@ mod tests {
         on_blank.set_selection(Selection::point(3));
         let surface = paint_plain(&document, &on_blank, &options);
         assert!(layered(&surface, 0, Layers::OCCURRENCE).is_empty());
+    }
+
+    #[test]
+    fn test_a_delay_lights_occurrences_only_once_the_cursor_rests() {
+        let options = EditorOptions {
+            light_occurrences: true,
+            occurrence_delay: Duration::from_millis(250),
+            ..EditorOptions::default()
+        };
+        let mut harness = Harness::with_options("|foo bar foo bar", options);
+        harness.editor.resize_view(harness.view, 16, 1);
+        let mut surface = Surface::new(0, 0);
+        let mut lit = |harness: &Harness| {
+            render_view(&harness.editor, harness.view, &mut surface);
+            layered(&surface, 0, Layers::OCCURRENCE)
+        };
+        let now = harness.editor.deadline().expect("the cursor is not seen yet");
+        assert!(!harness.editor.tick(now), "seen, not yet rested");
+        assert!(lit(&harness).is_empty());
+        let due = harness.editor.deadline().expect("due once rested");
+        assert_eq!(due, now + Duration::from_millis(250));
+        assert!(harness.editor.tick(due), "lit, so repaint");
+        assert_eq!(lit(&harness), [0, 1, 2, 8, 9, 10]);
+        assert_eq!(harness.editor.deadline(), None, "nothing waits once lit");
+        harness.keys("w");
+        assert!(lit(&harness).is_empty(), "off as soon as the cursor moves");
+        let now = harness.editor.deadline().expect("seen at once");
+        harness.editor.tick(now);
+        harness.keys("w");
+        let now = harness.editor.deadline().expect("seen at once");
+        harness.editor.tick(now);
+        let due = harness.editor.deadline().expect("the wait starts over");
+        assert_eq!(due, now + Duration::from_millis(250));
+        harness.editor.tick(due);
+        assert_eq!(lit(&harness), [0, 1, 2, 8, 9, 10], "the second foo's");
     }
 
     #[test]

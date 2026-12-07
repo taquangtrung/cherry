@@ -4,6 +4,7 @@
 
 use std::mem;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::command::{CommandContext, CommandError, CommandId, KeyHint, KeyLayer};
 use crate::completion;
@@ -72,8 +73,8 @@ impl Editor {
     }
 
     /// When the host is next to call [`Editor::tick`]: when the first
-    /// half-typed sequence of any view times out or an automatic completion
-    /// menu is due, or at once (the start of
+    /// half-typed sequence of any view times out, an automatic completion
+    /// menu is due, or a resting cursor's occurrences are to be lit, or at once (the start of
     /// the host's clock, which has passed) while a highlighter has lines in
     /// sight still to prepare; `None` when nothing waits.
     pub fn deadline(&self) -> Option<Timestamp> {
@@ -86,10 +87,16 @@ impl Editor {
             .views
             .values()
             .filter_map(|view| completion::auto_deadline(view.auto_wait()));
+        let resting = self.occurrence_delay().into_iter().flat_map(|delay| {
+            self.views
+                .values()
+                .filter_map(move |view| view.rest_deadline(delay))
+        });
         self.views
             .values()
             .filter_map(|view| view.pending_deadline())
             .chain(completing)
+            .chain(resting)
             .chain(highlighting)
             .min()
     }
@@ -261,14 +268,19 @@ impl Editor {
     /// Settles every half-typed sequence whose timeout has passed at `now`,
     /// running the shorter binding it completes, if any, and has each
     /// highlighter prepare the lines in sight it still lacks (see
-    /// [`Highlighter::prepare`](crate::Highlighter::prepare)). Returns whether any sequence settled or
-    /// highlight was prepared, so the host knows to repaint.
+    /// [`Highlighter::prepare`](crate::Highlighter::prepare)), and lights
+    /// the occurrences at each cursor that has rested long enough. Returns
+    /// whether any sequence settled, highlight was prepared, or occurrences
+    /// came on, so the host knows to repaint.
     pub fn tick(&mut self, now: Timestamp) -> bool {
         let highlighted = self.prepare_highlights();
         let view_ids: Vec<_> = self.views.keys().collect();
         let mut settled = false;
         for view in view_ids {
             settled |= completion::settle_auto_complete(self, view, now);
+            if let Some(delay) = self.occurrence_delay() {
+                settled |= self.views[view].settle_rest(delay, now);
+            }
             let state = &mut self.views[view];
             let layers = key_layers(state.document(), state.mode());
             let resolution = state
@@ -281,6 +293,14 @@ impl Editor {
             }
         }
         settled || highlighted
+    }
+
+    /// How long a cursor rests before its word's occurrences are lit, when
+    /// they are lit and not at once.
+    fn occurrence_delay(&self) -> Option<Duration> {
+        let options = &self.options;
+        (options.light_occurrences && !options.occurrence_delay.is_zero())
+            .then_some(options.occurrence_delay)
     }
 
     /// The sequence number of the command running now (or of the last one

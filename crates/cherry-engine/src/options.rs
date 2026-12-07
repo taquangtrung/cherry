@@ -195,6 +195,11 @@ pub struct EditorOptions {
     /// [`Layers::OCCURRENCE`](crate::Layers::OCCURRENCE), for the host to
     /// draw a faint band under; case counts.
     pub light_occurrences: bool,
+    /// How long the cursor rests on a word before its occurrences are lit,
+    /// so they do not flicker on under every word the cursor passes;
+    /// [`Editor::deadline`](crate::Editor::deadline) names when, and
+    /// [`Editor::tick`](crate::Editor::tick) lights them. None by default.
+    pub occurrence_delay: Duration,
     /// Whether a gutter of line numbers is painted left of the text.
     pub line_numbers: bool,
     /// Whether the line number gutter counts lines away from the cursor's
@@ -303,7 +308,7 @@ impl EditorOptions {
 impl Default for EditorOptions {
     /// The Cherry editing style, auto-indent, incremental search, and matching brackets on and
     /// auto-pairs, automatic completion (after two word characters, at
-    /// once, when turned on), break indent, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences, literal search, and screen row motions off, a key timeout of one second for
+    /// once, when turned on), break indent, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and screen row motions off, a key timeout of one second for
     /// ambiguous sequences only,
     /// line numbers and the sign column off,
     /// a scroll margin of 3, tab stops every 4 cells, a text width of 79, indenting by the tab width with tabs,
@@ -333,6 +338,7 @@ impl Default for EditorOptions {
             line_numbers: false,
             literal_search: false,
             match_brackets: true,
+            occurrence_delay: Duration::ZERO,
             prefix_timeout: PrefixTimeout::AmbiguousOnly,
             relative_line_numbers: false,
             screen_row_motions: false,

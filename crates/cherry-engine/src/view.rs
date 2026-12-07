@@ -21,6 +21,7 @@
 
 use std::mem;
 use std::ops;
+use std::time::Duration;
 
 use crate::keys::{Key, Resolver, Timestamp};
 
@@ -203,6 +204,9 @@ pub struct View {
     /// The sequence number of the last `C-l` and where it put the
     /// cursor's row, for the next one run right after to go on from.
     recentered: Option<(u64, CursorPlace)>,
+    /// Where the cursor was last seen to rest, for lighting the occurrences
+    /// of its word once it has rested there long enough.
+    rest: Option<CursorRest>,
     /// Whether the extra cursors change every occurrence of a word at once,
     /// to drop when Insert mode is left.
     changing_occurrences: bool,
@@ -286,6 +290,20 @@ pub(crate) struct ReturnToInsert {
     /// Where `C-o` moved the cursor back to from the end of its line, for
     /// the cursor to go back to the end when it is still there.
     pub moved_back_to: Option<usize>,
+}
+
+/// Where a view's cursor was last seen and since when, for lighting the
+/// occurrences of its word once it has rested there for
+/// [`EditorOptions::occurrence_delay`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct CursorRest {
+    /// The char offset the cursor was seen at.
+    cursor: usize,
+    /// Whether it has rested there long enough for its word's occurrences
+    /// to be lit.
+    lit: bool,
+    /// When it was first seen there.
+    since: Timestamp,
 }
 
 /// How a digit typed after `C-u` in the Emacs style changes the count.
@@ -747,6 +765,7 @@ impl View {
             preedit: None,
             prompt: None,
             recentered: None,
+            rest: None,
             recording: None,
             region_mark: None,
             folds: Folds::default(),
@@ -978,6 +997,39 @@ impl View {
     /// pending.
     pub(crate) fn pending_deadline(&self) -> Option<Timestamp> {
         self.pending.deadline()
+    }
+
+    /// Whether the occurrences of the word at the cursor are lit: at once
+    /// with no `delay`, else once the cursor has rested `delay` where it is.
+    pub(crate) fn lights_occurrences(&self, delay: Duration) -> bool {
+        delay.is_zero() || self.rest.is_some_and(|rest| rest.lit && rest.cursor == self.cursor())
+    }
+
+    /// When [`View::settle_rest`] is next due with `delay`: at once (the
+    /// start of the host's clock) when the cursor has moved since it was
+    /// last seen, when it will have rested `delay` while its word is not
+    /// yet lit, and `None` when it is.
+    pub(crate) fn rest_deadline(&self, delay: Duration) -> Option<Timestamp> {
+        match self.rest {
+            Some(rest) if rest.cursor != self.cursor() => Some(Timestamp::from_millis(0)),
+            Some(rest) if rest.lit => None,
+            Some(rest) => Some(rest.since + delay),
+            None => Some(Timestamp::from_millis(0)),
+        }
+    }
+
+    /// Notes at `now` where the cursor rests, starting its wait over when it
+    /// has moved, and lights its word once it has rested `delay`; returns
+    /// whether that lit it.
+    pub(crate) fn settle_rest(&mut self, delay: Duration, now: Timestamp) -> bool {
+        let cursor = self.cursor();
+        let rest = match self.rest {
+            Some(rest) if rest.cursor == cursor => rest,
+            _ => CursorRest { cursor, lit: false, since: now },
+        };
+        let lit = rest.lit || rest.since + delay <= now;
+        self.rest = Some(CursorRest { lit, ..rest });
+        lit && !rest.lit
     }
 
     /// Makes the view `cols` cells wide and `rows` high, keeping its scroll
