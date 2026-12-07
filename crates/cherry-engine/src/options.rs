@@ -154,6 +154,14 @@ pub struct EditorOptions {
     pub escape_drops_prefix: bool,
     /// Whether concealed text hides, and where.
     pub conceal: ConcealMode,
+    /// Whether the horizontal motions may move to other lines, as Evil's
+    /// `evil-cross-lines`: the keys that move a character left or right
+    /// (`h`, `l`, the arrows, and with Shift the selection) and `~` go on
+    /// to the line before at a line's start and to the line after at its
+    /// end, in every mode; otherwise they stop there, as in Vim. After an
+    /// operator they keep to the line, so `dl` at a line's end still
+    /// deletes its last character.
+    pub cross_lines: bool,
     /// Whether a line opened from a line comment starts with the same
     /// indent, comment token, and space.
     pub continue_comments: bool,
@@ -190,13 +198,6 @@ pub struct EditorOptions {
     /// before it runs what it has or is dropped. Counted from the last key
     /// typed.
     pub key_timeout: Duration,
-    /// Whether the keys that move a character left or right (`h`, `l`,
-    /// the arrows, and with Shift the selection) go on to the line before
-    /// at a line's start and to the line after at its end, in every mode;
-    /// otherwise they stop there, as in Vim. After an operator they keep
-    /// to the line, so `dl` at a line's end still deletes its last
-    /// character.
-    pub left_right_cross_lines: bool,
     /// Whether the text of every whole-word occurrence in sight of the
     /// word at the cursor, at least two characters long, carries
     /// [`Layers::OCCURRENCE`](crate::Layers::OCCURRENCE), for the host to
@@ -315,7 +316,7 @@ impl EditorOptions {
 impl Default for EditorOptions {
     /// The Cherry editing style, auto-indent, incremental search, and matching brackets on and
     /// auto-pairs, automatic completion (after two word characters, at
-    /// once, when turned on), break indent, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, left and right crossing lines, lit occurrences (at once, when turned on), literal search, and up and down by screen rows off, a key timeout of one second for
+    /// once, when turned on), break indent, comment and list continuation, crossing lines, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and up and down by screen rows off, a key timeout of one second for
     /// ambiguous sequences only,
     /// line numbers and the sign column off,
     /// a scroll margin of 3, tab stops every 4 cells, a text width of 79, indenting by the tab width with tabs,
@@ -333,6 +334,7 @@ impl Default for EditorOptions {
             conceal: ConcealMode::RevealCursorLine,
             continue_comments: false,
             continue_lists: false,
+            cross_lines: false,
             edge_row_motions: false,
             editing_style: EditingStyle::Cherry,
             escape_drops_prefix: false,
@@ -341,7 +343,6 @@ impl Default for EditorOptions {
             incremental_search: true,
             indent_guides: false,
             key_timeout: DEFAULT_KEY_TIMEOUT,
-            left_right_cross_lines: false,
             light_occurrences: false,
             line_numbers: false,
             literal_search: false,

@@ -42,7 +42,7 @@ use super::editor::{Editor, ViewId};
 use super::format::reflow_lines;
 use super::insert::mark_insert_start;
 use super::mark::{CHANGE_END_MARK, CHANGE_START_MARK};
-use super::motion::{first_non_blank_of_line, last_cursor_offset};
+use super::motion::{crosses_lines, first_non_blank_of_line, last_cursor_offset};
 use super::register::{RegisterKind, RegisterText};
 use super::surround::wrap_operand;
 use super::transaction::Edit;
@@ -272,15 +272,24 @@ pub(crate) fn substitute_lines(cx: &mut CommandContext<'_>) {
 }
 
 /// `~`: swaps the case of the count of characters from the cursor and
-/// moves past them, staying on the line; in a visual mode, swaps the case
-/// of the selection.
+/// moves past them, staying on the line, or going on to the next line
+/// past its last character where [`EditorOptions::cross_lines`] says; in
+/// a visual mode, swaps the case of the selection.
+///
+/// [`EditorOptions::cross_lines`]: crate::EditorOptions::cross_lines
 pub(crate) fn toggle_case_chars(cx: &mut CommandContext<'_>) {
     if act_on_selection(cx, Operator::ToggleCase) {
         return;
     }
     let target = chars_right_target(cx);
     act_now(cx, Operator::ToggleCase, MotionKind::Exclusive, target);
-    let target = target.min(last_cursor_offset(cx.editor, cx.view, target));
+    let document = cx.editor.document_of(cx.view);
+    let last = last_cursor_offset(cx.editor, cx.view, target);
+    let past_end = target > last && target < document.len_chars();
+    let target = match past_end && crosses_lines(cx.editor, cx.view) {
+        true => document.next_grapheme_boundary(target),
+        false => target.min(last),
+    };
     cx.editor.set_cursor(cx.view, target);
 }
 

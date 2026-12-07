@@ -235,7 +235,7 @@ pub(crate) fn line_down(cx: &mut CommandContext<'_>) {
 
 /// Moves the cursor one character left per count, stopping at the start of
 /// its line, or going on to the end of the line before where
-/// [`EditorOptions::left_right_cross_lines`] says.
+/// [`EditorOptions::cross_lines`] says.
 pub(crate) fn move_left(cx: &mut CommandContext<'_>) {
     let crosses = crosses_lines(cx.editor, cx.view);
     let document = cx.editor.document_of(cx.view);
@@ -255,7 +255,7 @@ pub(crate) fn move_left(cx: &mut CommandContext<'_>) {
 
 /// Moves the cursor one character right per count, stopping at the last
 /// character of its line, or after it in Insert mode, or going on to the
-/// start of the line after where [`EditorOptions::left_right_cross_lines`]
+/// start of the line after where [`EditorOptions::cross_lines`]
 /// says.
 pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
     let crosses = crosses_lines(cx.editor, cx.view);
@@ -272,11 +272,11 @@ pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
     finish(cx, MotionKind::Exclusive, offset);
 }
 
-/// Whether `h` and `l` in `view` go on to the next line at a line's ends:
-/// where [`EditorOptions::left_right_cross_lines`] says, and never after an
-/// operator.
-fn crosses_lines(editor: &Editor, view: ViewId) -> bool {
-    editor.options().left_right_cross_lines && editor.view_ref(view).mode() != Mode::OperatorPending
+/// Whether the horizontal motions in `view` go on to the next line at a
+/// line's ends: where [`EditorOptions::cross_lines`] says, and never after
+/// an operator.
+pub(crate) fn crosses_lines(editor: &Editor, view: ViewId) -> bool {
+    editor.options().cross_lines && editor.view_ref(view).mode() != Mode::OperatorPending
 }
 
 /// `k`: moves the cursor up a line per count, aiming for the goal
@@ -650,7 +650,7 @@ mod tests {
     #[track_caller]
     fn assert_crossing(before: &str, keys: &str, after: &str) {
         let options = EditorOptions {
-            left_right_cross_lines: true,
+            cross_lines: true,
             ..EditorOptions::default()
         };
         let mut harness = Harness::with_options(before, options);
@@ -687,6 +687,13 @@ mod tests {
         assert_crossing("ab|c\nde", "v l d", "ab|e");
         assert_crossing("ab|c\nde", "d l", "a|b\nde");
         assert_crossing("ab\n|cd", "d h", "ab\n|cd");
+    }
+
+    #[test]
+    fn test_crossing_lines_tilde_goes_on_to_the_next_line() {
+        assert_crossing("a|b\ncd", "~ ~", "aB\nC|d");
+        assert_crossing("a|b", "~", "a|B");
+        assert_keys("a|b\ncd", "~ ~", "a|b\ncd");
     }
 
     #[test]
