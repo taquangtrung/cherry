@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn test_crossing_lines_the_arrows_and_shift_go_on_to_the_next_line() {
         let options = EditorOptions {
-            char_motions_cross_lines: true,
+            left_right_cross_lines: true,
             editing_style: EditingStyle::Standard,
             ..EditorOptions::default()
         };

@@ -240,12 +240,12 @@ pub(crate) fn toggle_wrap(cx: &mut CommandContext<'_>) {
 }
 
 /// Whether `j` and `k` go by screen rows and `gj` and `gk` by lines: with
-/// [`EditorOptions::screen_row_motions`](super::options::EditorOptions::screen_row_motions)
+/// [`EditorOptions::up_down_by_screen_rows`](super::options::EditorOptions::up_down_by_screen_rows)
 /// in a view that wraps, unless an operator waits, which `j` and `k` give
 /// whole lines.
 pub(crate) fn swaps_rows_and_lines(cx: &CommandContext<'_>) -> bool {
     let options = cx.editor.layout_options(cx.view);
-    options.screen_row_motions && options.wrap && cx.editor.view_ref(cx.view).operator().is_none()
+    options.up_down_by_screen_rows && options.wrap && cx.editor.view_ref(cx.view).operator().is_none()
 }
 
 /// Goes to the first non-blank of the line on the row of `edge`.
@@ -686,9 +686,9 @@ mod tests {
     }
 
     #[test]
-    fn test_screen_row_motions_swap_j_and_k_with_gj_and_gk_on_wrapped_lines() {
+    fn test_up_down_by_screen_rows_swap_j_and_k_with_gj_and_gk_on_wrapped_lines() {
         let options = EditorOptions {
-            screen_row_motions: true,
+            up_down_by_screen_rows: true,
             wrap: true,
             ..EditorOptions::default()
         };
@@ -717,7 +717,7 @@ mod tests {
     #[test]
     fn test_toggle_wrap_flips_the_views_soft_wrap_over_the_editors() {
         let options = EditorOptions {
-            screen_row_motions: true,
+            up_down_by_screen_rows: true,
             wrap: true,
             ..EditorOptions::default()
         };

@@ -140,13 +140,6 @@ pub struct EditorOptions {
     pub auto_pairs: bool,
     /// Where, in a view that wraps, each row a line wraps onto starts.
     pub break_indent: BreakIndent,
-    /// Whether the keys that move a character left or right (`h`, `l`,
-    /// the arrows, and with Shift the selection) go on to the line before
-    /// at a line's start and to the line after at its end, in every mode;
-    /// otherwise they stop there, as in Vim. After an operator they keep
-    /// to the line, so `dl` at a line's end still deletes its last
-    /// character.
-    pub char_motions_cross_lines: bool,
     /// Whether `H` and `L` go to the very top and bottom rows of the view
     /// (a count's row from there), inside the scroll margin, the view left
     /// where it is until the cursor moves on; otherwise they stop at the
@@ -197,6 +190,13 @@ pub struct EditorOptions {
     /// before it runs what it has or is dropped. Counted from the last key
     /// typed.
     pub key_timeout: Duration,
+    /// Whether the keys that move a character left or right (`h`, `l`,
+    /// the arrows, and with Shift the selection) go on to the line before
+    /// at a line's start and to the line after at its end, in every mode;
+    /// otherwise they stop there, as in Vim. After an operator they keep
+    /// to the line, so `dl` at a line's end still deletes its last
+    /// character.
+    pub left_right_cross_lines: bool,
     /// Whether the text of every whole-word occurrence in sight of the
     /// word at the cursor, at least two characters long, carries
     /// [`Layers::OCCURRENCE`](crate::Layers::OCCURRENCE), for the host to
@@ -224,10 +224,6 @@ pub struct EditorOptions {
     /// prefix such as the `g` of `g v` waits for its next key;
     /// [`PrefixTimeout::All`] times every one out, as Vim does.
     pub prefix_timeout: PrefixTimeout,
-    /// Whether, in a view that wraps, `j` and `k` (and the arrows) move by
-    /// screen rows and `gj` and `gk` by lines, the other way round from
-    /// Vim. After an operator, `j` and `k` still take whole lines.
-    pub screen_row_motions: bool,
     /// The rows kept visible above and below the cursor when scrolling,
     /// where the document has them; capped at half the viewport.
     pub scroll_margin: usize,
@@ -259,6 +255,10 @@ pub struct EditorOptions {
     /// The cells a line refilled by `gq` holds at most; zero is taken as
     /// one.
     pub text_width: usize,
+    /// Whether, in a view that wraps, `j` and `k` (and the arrows) move by
+    /// screen rows and `gj` and `gk` by lines, the other way round from
+    /// Vim. After an operator, `j` and `k` still take whole lines.
+    pub up_down_by_screen_rows: bool,
     /// Whether a line wider than the viewport continues on the next row
     /// (soft wrap) instead of running off the right edge, which then
     /// scrolls horizontally to follow the cursor.
@@ -315,7 +315,7 @@ impl EditorOptions {
 impl Default for EditorOptions {
     /// The Cherry editing style, auto-indent, incremental search, and matching brackets on and
     /// auto-pairs, automatic completion (after two word characters, at
-    /// once, when turned on), break indent, character motions crossing lines, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and screen row motions off, a key timeout of one second for
+    /// once, when turned on), break indent, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, left and right crossing lines, lit occurrences (at once, when turned on), literal search, and up and down by screen rows off, a key timeout of one second for
     /// ambiguous sequences only,
     /// line numbers and the sign column off,
     /// a scroll margin of 3, tab stops every 4 cells, a text width of 79, indenting by the tab width with tabs,
@@ -330,7 +330,6 @@ impl Default for EditorOptions {
             auto_indent: true,
             auto_pairs: false,
             break_indent: BreakIndent::None,
-            char_motions_cross_lines: false,
             conceal: ConcealMode::RevealCursorLine,
             continue_comments: false,
             continue_lists: false,
@@ -342,6 +341,7 @@ impl Default for EditorOptions {
             incremental_search: true,
             indent_guides: false,
             key_timeout: DEFAULT_KEY_TIMEOUT,
+            left_right_cross_lines: false,
             light_occurrences: false,
             line_numbers: false,
             literal_search: false,
@@ -349,7 +349,6 @@ impl Default for EditorOptions {
             occurrence_delay: Duration::ZERO,
             prefix_timeout: PrefixTimeout::AmbiguousOnly,
             relative_line_numbers: false,
-            screen_row_motions: false,
             scroll_margin: DEFAULT_SCROLL_MARGIN,
             shift_width: 0,
             sign_column: false,
@@ -357,6 +356,7 @@ impl Default for EditorOptions {
             tab_width: DEFAULT_TAB_WIDTH,
             text_width: DEFAULT_TEXT_WIDTH,
             unnamed_clipboard: false,
+            up_down_by_screen_rows: false,
             wrap: false,
             wrap_mode: WrapMode::Words,
         }
