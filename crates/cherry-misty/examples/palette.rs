@@ -21,8 +21,13 @@ use cherry_misty::clock;
 use cherry_misty::engine::keys::{Keymap, Resolution, Resolver};
 use cherry_misty::keymap;
 use cherry_misty::keys::to_cherry;
-use misty::{AppContext, Application, Decorations, Error, EventCx, Frame, ImeFocus, Input, Point, Rect, Size, Widget, WindowId, WindowOptions, picker};
-use misty::widgets::{Command, CommandRegistry, KeyScope, Picker, TitleBar, TitleBarResponse, command_palette};
+use misty::widgets::{
+    Command, CommandRegistry, KeyScope, Picker, TitleBar, TitleBarResponse, command_palette,
+};
+use misty::{
+    AppContext, Application, Decorations, Error, EventCx, Frame, ImeFocus, Input, Point, Rect,
+    Size, Widget, WindowId, WindowOptions, picker,
+};
 use misty::{LabelFont, Shape, Span, StyledText, Theme, ThemeToken};
 
 // ========================================================================
@@ -264,7 +269,9 @@ impl Palette {
             Some(OpenPicker::Commands(picker)) => {
                 outcome(picker.handle(input, cx), PickerOutcome::Command)
             }
-            Some(OpenPicker::Items(picker)) => outcome(picker.handle(input, cx), PickerOutcome::Item),
+            Some(OpenPicker::Items(picker)) => {
+                outcome(picker.handle(input, cx), PickerOutcome::Item)
+            }
             None => PickerOutcome::Passed,
         }
     }

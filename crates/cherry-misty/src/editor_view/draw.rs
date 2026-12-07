@@ -11,8 +11,13 @@ use std::time::Instant;
 use cherry_engine::{
     DecorationKind, Editor, Layers, LineChange, ScrollOffset, Surface, render_prompt, render_view,
 };
-use misty::{CellMetrics, Frame, Paint, Point, Preedit, Rect, Rgb, Rgba, Stroke, Theme, VectorPath};
-use misty::grid::{Attributes, CellBuffer, CellColor, CellSource, CellWidth, UnderlineStyle, char_width, text_width};
+use misty::grid::{
+    Attributes, CellBuffer, CellColor, CellSource, CellWidth, UnderlineStyle, char_width,
+    text_width,
+};
+use misty::{
+    CellMetrics, Frame, Paint, Point, Preedit, Rect, Rgb, Rgba, Stroke, Theme, VectorPath,
+};
 
 use super::completion::draw_completion;
 use super::{EditorView, HighlightStyle, Looks, MarkLook, ViewLayout, scrollbar};
@@ -293,7 +298,8 @@ impl EditorView {
         if !self.focused
             && let Some(cursor) = self.next.cursor()
         {
-            let hollow = misty::grid::Cursor::new(cursor.row, cursor.col, misty::grid::CursorShape::Hollow);
+            let hollow =
+                misty::grid::Cursor::new(cursor.row, cursor.col, misty::grid::CursorShape::Hollow);
             self.next.set_cursor(Some(hollow));
         }
         let scroll = editor.view(self.view).map(|view| view.scroll());
@@ -679,7 +685,9 @@ pub(super) fn overlay_preedit(cells: &mut CellBuffer, preedit: &Preedit) {
     let caret = preedit
         .caret_cells()
         .map(|cells_before| (cursor.col + cells_before).min(cells.cols().saturating_sub(1)));
-    cells.set_cursor(caret.map(|col| misty::grid::Cursor::new(cursor.row, col, misty::grid::CursorShape::Bar)));
+    cells.set_cursor(
+        caret.map(|col| misty::grid::Cursor::new(cursor.row, col, misty::grid::CursorShape::Bar)),
+    );
 }
 
 /// The cell style `painted` is drawn in under `theme`: its Cherry style,

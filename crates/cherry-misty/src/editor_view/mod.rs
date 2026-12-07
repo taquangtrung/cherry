@@ -780,7 +780,9 @@ mod tests {
             ..Looks::default()
         };
         let colors = highlight_colors(&theme);
-        fill_cells(&surface, cursor, &theme, &colors, looks, &mut cells, &mut marks);
+        fill_cells(
+            &surface, cursor, &theme, &colors, looks, &mut cells, &mut marks,
+        );
         assert!(marks.is_empty(), "no outline");
         let fill = CellColor::Rgb(theme.border);
         let at = |row, col| cells.cell(row, col).expect("in the grid").style.background;
@@ -813,7 +815,11 @@ mod tests {
         assert_eq!(snapshot.pixel(x, 1.0), outline, "the top edge, inset");
         assert_ne!(snapshot.pixel(x, 0.0), outline, "a gap above it");
         let between = metrics.height.round();
-        assert_ne!(snapshot.pixel(x, between - 1.0), outline, "a gap under the first");
+        assert_ne!(
+            snapshot.pixel(x, between - 1.0),
+            outline,
+            "a gap under the first"
+        );
         assert_ne!(snapshot.pixel(x, between), outline, "and over the second");
     }
 
@@ -833,7 +839,9 @@ mod tests {
                 brackets,
                 ..Looks::default()
             };
-            fill_cells(&surface, cursor, &theme, &colors, looks, &mut cells, &mut marks);
+            fill_cells(
+                &surface, cursor, &theme, &colors, looks, &mut cells, &mut marks,
+            );
             (cells, marks)
         };
         let (cells, marks) = drawn(MarkLook::Border);
@@ -847,7 +855,11 @@ mod tests {
             "one box a bracket, `()` not run together"
         );
         let other = cells.cell(0, 1).expect("in the grid");
-        assert_ne!(other.style.background, CellColor::Rgb(theme.border), "no fill");
+        assert_ne!(
+            other.style.background,
+            CellColor::Rgb(theme.border),
+            "no fill"
+        );
         let (cells, marks) = drawn(MarkLook::Background);
         assert!(marks.is_empty(), "no outline");
         let other = cells.cell(0, 1).expect("in the grid");
