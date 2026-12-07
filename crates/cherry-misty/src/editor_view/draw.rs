@@ -15,7 +15,7 @@ use misty::{CellMetrics, Frame, Paint, Point, Preedit, Rect, Rgb, Rgba, Stroke, 
 use misty::grid::{Attributes, CellBuffer, CellColor, CellSource, CellWidth, UnderlineStyle, char_width, text_width};
 
 use super::completion::draw_completion;
-use super::{EditorView, HighlightStyle, ViewLayout, scrollbar};
+use super::{BracketLook, EditorView, HighlightStyle, ViewLayout, scrollbar};
 
 // ========================================================================
 // Constants
@@ -38,8 +38,8 @@ const GUIDE_INSET: f32 = 1.0;
 /// stand out as rules of their own.
 const GUIDE_FADE: f32 = 0.6;
 
-/// How thick the outline around a lit occurrence of a word is drawn, in
-/// logical pixels.
+/// How thick the outline around a lit occurrence of a word, or a matching
+/// bracket, is drawn, in logical pixels.
 const OUTLINE_WIDTH: f32 = 1.0;
 
 /// How wide the bar down a changed line's sign cell is drawn, and how
@@ -111,6 +111,10 @@ pub(super) enum MarkKind {
     /// An occurrence of a word, the word's other uses lit by Cherry or
     /// named by the language server: outlined in the muted color.
     Occurrence,
+    /// The bracket at the cursor or the one matching it, drawn as
+    /// [`BracketLook::Border`]: outlined in the muted color, one cell to a
+    /// box, so `()` reads as two brackets.
+    Bracket,
 }
 
 // ========================================================================
@@ -191,7 +195,7 @@ impl EditorView {
                         }
                     }
                 }
-                MarkKind::Occurrence => {
+                MarkKind::Bracket | MarkKind::Occurrence => {
                     let color = occurrence_color(theme);
                     for edge in [
                         Rect::new(left, top, width, thickness),
@@ -273,6 +277,7 @@ impl EditorView {
             cursor,
             theme,
             &highlights,
+            self.bracket_look,
             &mut self.next,
             &mut self.next_marks,
         );
@@ -301,6 +306,7 @@ impl EditorView {
                 cursor,
                 theme,
                 &highlights,
+                self.bracket_look,
                 &mut self.prompt_cells,
                 &mut Vec::new(),
             );
@@ -500,14 +506,16 @@ pub(super) fn is_guide(cell: &misty::grid::Cell) -> bool {
 
 /// Writes `surface` and `cursor` into `cells`, sized to match, Cherry's
 /// styles mapped to `theme`'s colors and highlighted text drawn as
-/// `highlights` says, indexed by highlight id, and the marks drawn over
-/// them into `marks`: the runs of cells that are occurrences of a word,
-/// and the sign column's cells by changed lines.
+/// `highlights` says, indexed by highlight id, matching brackets as
+/// `brackets` says, and the marks drawn over them into `marks`: the runs
+/// of cells that are occurrences of a word, outlined brackets, and the
+/// sign column's cells by changed lines.
 pub(super) fn fill_cells(
     surface: &Surface,
     cursor: Option<cherry_engine::Cursor>,
     theme: &Theme,
     highlights: &[HighlightStyle],
+    brackets: BracketLook,
     cells: &mut CellBuffer,
     marks: &mut Vec<Mark>,
 ) {
@@ -515,16 +523,33 @@ pub(super) fn fill_cells(
     cells.resize(usize::from(cols), usize::from(rows));
     marks.clear();
     for row in 0..rows {
+        // An outlined bracket keeps the background it would have without
+        // being one: the cursor line's, where the row is the cursor's line.
+        let on_cursor_line = (0..cols).any(|col| {
+            surface
+                .cell(col, row)
+                .is_some_and(|painted| painted.style == cherry_engine::Style::CursorLine)
+        });
         let mut after_wide = false;
         for col in 0..cols {
             let Some(painted) = surface.cell(col, row) else {
                 continue;
             };
-            let mark = mark_kind(painted, theme);
+            let outlined = brackets == BracketLook::Border
+                && painted.style == cherry_engine::Style::MatchingBracket;
+            let mark = match outlined {
+                true => Some(MarkKind::Bracket),
+                false => mark_kind(painted, theme),
+            };
             if let Some(kind) = mark {
                 let (row, col) = (usize::from(row), usize::from(col));
                 match marks.last_mut() {
-                    Some(run) if run.row == row && run.cols.end == col && run.kind == kind => {
+                    Some(run)
+                        if run.row == row
+                            && run.cols.end == col
+                            && run.kind == kind
+                            && kind != MarkKind::Bracket =>
+                    {
                         run.cols.end += 1;
                     }
                     _ => marks.push(Mark {
@@ -545,6 +570,12 @@ pub(super) fn fill_cells(
             };
             let mut chars = symbol.chars();
             let mut style = cell_style(painted, theme, highlights);
+            if outlined {
+                style.background = match on_cursor_line {
+                    true => CellColor::Rgb(theme.cursor_line),
+                    false => CellColor::Default,
+                };
+            }
             if guide {
                 style.attributes = style.attributes | Attributes::CONCEAL;
             }

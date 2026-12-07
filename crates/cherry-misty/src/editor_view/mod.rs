@@ -94,9 +94,22 @@ const MULTI_CLICK_INTERVAL: Duration = Duration::from_millis(400);
 // Data Structures
 // ========================================================================
 
+/// How the bracket at the cursor and the one matching it are drawn
+/// ([`EditorOptions::match_brackets`](cherry_engine::EditorOptions::match_brackets)).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BracketLook {
+    /// On the border color, filling each bracket's cell.
+    Background,
+    /// Outlined in the muted color, each bracket's cell a box of its own.
+    #[default]
+    Border,
+}
+
 /// One view of an [`Editor`] the app owns, drawn as a widget.
 #[derive(Debug)]
 pub struct EditorView {
+    /// How the bracket at the cursor and its match are drawn.
+    bracket_look: BracketLook,
     /// The view's cells as the grid draws them.
     cells: CellBuffer,
     /// Turns quick presses on one cell into double and triple clicks.
@@ -258,6 +271,7 @@ impl EditorView {
     /// A widget showing `view` of the app's editor.
     pub fn new(view: ViewId) -> Self {
         Self {
+            bracket_look: BracketLook::default(),
             cells: CellBuffer::new(0, 0),
             clicks: ClickCounter::new(MULTI_CLICK_INTERVAL),
             cursor_area: None,
@@ -304,6 +318,12 @@ impl EditorView {
     /// whole width, or shows it again; it shows by default.
     pub fn set_scrollbar_hidden(&mut self, hidden: bool) {
         self.scrollbar_hidden = hidden;
+    }
+
+    /// Draws the bracket at the cursor and the one matching it as `look`
+    /// says; outlined by default.
+    pub fn set_bracket_look(&mut self, look: BracketLook) {
+        self.bracket_look = look;
     }
 
     /// Draws the text in `font`, its cells that font's in size, rather than
@@ -625,6 +645,7 @@ mod tests {
             cursor,
             theme,
             &highlight_colors(theme),
+            BracketLook::default(),
             &mut cells,
             &mut Vec::new(),
         );
@@ -703,7 +724,15 @@ mod tests {
         let cursor = render_view(&editor, view, &mut surface);
         let (mut cells, mut marks) = (CellBuffer::new(0, 0), Vec::new());
         let colors = highlight_colors(&theme);
-        fill_cells(&surface, cursor, &theme, &colors, &mut cells, &mut marks);
+        fill_cells(
+            &surface,
+            cursor,
+            &theme,
+            &colors,
+            BracketLook::default(),
+            &mut cells,
+            &mut marks,
+        );
         let runs: Vec<(usize, Range<usize>)> = marks
             .iter()
             .map(|run| (run.row, run.cols.clone()))
@@ -711,6 +740,39 @@ mod tests {
         assert_eq!(runs, [(0, 0..2), (0, 5..7), (1, 0..2)], "one run a word");
         let below = cells.cell(1, 0).expect("in the grid");
         assert_eq!(below.style.background, CellColor::Default, "no fill");
+    }
+
+    #[test]
+    fn test_matching_brackets_are_outlined_one_box_each_or_filled_as_asked() {
+        let theme = Theme::dark();
+        let mut editor = Editor::new(EditorOptions::default());
+        let document = editor.open_document("()\nx");
+        let view = editor.new_view(document).expect("a view");
+        editor.resize_view(view, 10, 3);
+        let mut surface = Surface::new(0, 0);
+        let cursor = render_view(&editor, view, &mut surface);
+        let colors = highlight_colors(&theme);
+        let drawn = |look| {
+            let (mut cells, mut marks) = (CellBuffer::new(0, 0), Vec::new());
+            fill_cells(&surface, cursor, &theme, &colors, look, &mut cells, &mut marks);
+            (cells, marks)
+        };
+        let (cells, marks) = drawn(BracketLook::Border);
+        let boxes: Vec<(usize, Range<usize>, MarkKind)> = marks
+            .iter()
+            .map(|mark| (mark.row, mark.cols.clone(), mark.kind))
+            .collect();
+        assert_eq!(
+            boxes,
+            [(0, 0..1, MarkKind::Bracket), (0, 1..2, MarkKind::Bracket)],
+            "one box a bracket, `()` not run together"
+        );
+        let other = cells.cell(0, 1).expect("in the grid");
+        assert_ne!(other.style.background, CellColor::Rgb(theme.border), "no fill");
+        let (cells, marks) = drawn(BracketLook::Background);
+        assert!(marks.is_empty(), "no outline");
+        let other = cells.cell(0, 1).expect("in the grid");
+        assert_eq!(other.style.background, CellColor::Rgb(theme.border));
     }
 
     #[test]
@@ -763,7 +825,15 @@ mod tests {
         let cursor = render_view(&editor, view, &mut surface);
         let (mut cells, mut marks) = (CellBuffer::new(0, 0), Vec::new());
         let colors = highlight_colors(&theme);
-        fill_cells(&surface, cursor, &theme, &colors, &mut cells, &mut marks);
+        fill_cells(
+            &surface,
+            cursor,
+            &theme,
+            &colors,
+            BracketLook::default(),
+            &mut cells,
+            &mut marks,
+        );
         let shown: Vec<(usize, Range<usize>, MarkKind)> = marks
             .iter()
             .map(|mark| (mark.row, mark.cols.clone(), mark.kind))
@@ -796,6 +866,7 @@ mod tests {
             cursor,
             theme,
             &highlight_colors(theme),
+            BracketLook::default(),
             &mut cells,
             &mut Vec::new(),
         );

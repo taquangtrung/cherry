@@ -31,7 +31,7 @@ pub mod keys;
 
 pub use cherry_engine as engine;
 pub use editor_view::{
-    ChangeNotes, EditorClipboard, EditorResponse, EditorView, EditorWait, HighlightStyle,
+    BracketLook, ChangeNotes, EditorClipboard, EditorResponse, EditorView, EditorWait, HighlightStyle,
     LentEditor,
 };
 pub use misty;
