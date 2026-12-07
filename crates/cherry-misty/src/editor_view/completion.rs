@@ -19,11 +19,12 @@ use misty::{
 /// selected one in sight.
 const MAX_ROWS: usize = 10;
 
-/// The fewest cells of text a row is wide.
-const MIN_TEXT_CELLS: usize = 12;
+/// The cells of text every row is wide, whatever the matches, so the
+/// popup keeps its width as typing narrows them.
+const TEXT_CELLS: usize = 48;
 
-/// The most cells a label takes before it is cut.
-const MAX_LABEL_CELLS: usize = 36;
+/// The fewest cells a label keeps beside a detail.
+const MIN_LABEL_CELLS: usize = 24;
 
 /// The most cells a detail takes before it is cut.
 const MAX_DETAIL_CELLS: usize = 30;
@@ -99,8 +100,10 @@ struct Columns {
 // ========================================================================
 
 impl Columns {
-    /// The columns fitting `items`, each as wide as its widest entry up to
-    /// its cap, all of them together at least [`MIN_TEXT_CELLS`].
+    /// The columns of `items`, [`TEXT_CELLS`] across together: the kind
+    /// column where a match names its kind, the detail column as wide as
+    /// the widest detail up to its cap and the label's room, and the label
+    /// the rest.
     fn of(items: &[CompletionItem]) -> Self {
         let widest = |cells: fn(&CompletionItem) -> usize, cap: usize| {
             items.iter().map(cells).max().unwrap_or(0).min(cap)
@@ -109,12 +112,15 @@ impl Columns {
             true => KIND_CELLS,
             false => 0,
         };
-        let label = widest(|item| text_width(&item.label), MAX_LABEL_CELLS);
+        let room = TEXT_CELLS - kind - MIN_LABEL_CELLS - DETAIL_GAP_CELLS;
         let detail = widest(
             |item| item.detail.as_deref().map_or(0, text_width),
-            MAX_DETAIL_CELLS,
+            MAX_DETAIL_CELLS.min(room),
         );
-        let label = label.max(MIN_TEXT_CELLS.saturating_sub(kind + detail));
+        let label = match detail {
+            0 => TEXT_CELLS - kind,
+            cells => TEXT_CELLS - kind - DETAIL_GAP_CELLS - cells,
+        };
         Self {
             detail,
             kind,
@@ -392,22 +398,13 @@ fn draw_documentation(
         .map(str::trim)
         .filter(|detail| !detail.is_empty())
         .map(|detail| Paragraph::plain(detail, ThemeToken::Foreground.into()));
-    let max_width = MAX_DOC_CELLS as f32 * metrics.width;
-    let widest = |paragraph: &Paragraph, frame: &mut Frame| {
-        frame.paragraph_width(paragraph).ceil().min(max_width)
-    };
-    let mut text_width = widest(&paragraph, frame);
-    if let Some(signature) = &signature {
-        text_width = text_width.max(widest(signature, frame));
-    }
     let source = item
         .source
         .as_deref()
         .map(|source| muted_cut(source, MAX_DOC_CELLS));
-    let source_width = source
-        .as_ref()
-        .map_or(0.0, |source| source.width() as f32 * metrics.width);
-    let wanted = text_width.max(source_width) + frame_width;
+    // One width whatever the match, so stepping through them holds it
+    // still; its text wraps inside.
+    let wanted = MAX_DOC_CELLS as f32 * metrics.width + frame_width;
     let narrowest = MIN_DOC_CELLS as f32 * metrics.width + frame_width;
     let bounds = frame.bounds();
     let (beside, width) = card_width(list, bounds, wanted, narrowest);
@@ -556,31 +553,28 @@ mod tests {
     }
 
     #[test]
-    fn test_the_columns_cap_long_labels_and_details_and_drop_empty_ones() {
-        let long = "x".repeat(MAX_LABEL_CELLS + 10);
+    fn test_the_columns_are_one_width_whatever_the_matches() {
+        let long = "x".repeat(TEXT_CELLS + 10);
         let items = [
             CompletionItem::new(long.as_str()).with_detail("y".repeat(MAX_DETAIL_CELLS + 5)),
             CompletionItem::new("ab").with_kind(CompletionKind::Function),
         ];
-        let columns = Columns::of(&items);
-        assert_eq!(
-            columns,
-            Columns {
-                detail: MAX_DETAIL_CELLS,
-                kind: KIND_CELLS,
-                label: MAX_LABEL_CELLS,
-            }
-        );
+        let detailed = Columns::of(&items);
+        assert!(detailed.detail > 0 && detailed.detail <= MAX_DETAIL_CELLS);
+        assert!(detailed.label >= MIN_LABEL_CELLS, "{detailed:?}");
         let words = [CompletionItem::new("ab")];
         assert_eq!(
             Columns::of(&words),
             Columns {
                 detail: 0,
                 kind: 0,
-                label: MIN_TEXT_CELLS,
+                label: TEXT_CELLS,
             },
-            "plain words take no kind or detail column, and a row stays readable"
+            "plain words take no kind or detail column"
         );
+        for columns in [detailed, Columns::of(&words), Columns::of(&items[1..])] {
+            assert_eq!(columns.width(), TEXT_CELLS, "{columns:?}");
+        }
     }
 
     #[test]
