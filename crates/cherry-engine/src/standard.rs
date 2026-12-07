@@ -359,6 +359,23 @@ mod tests {
     }
 
     #[test]
+    fn test_crossing_lines_the_arrows_and_shift_go_on_to_the_next_line() {
+        let options = EditorOptions {
+            cross_line_motions: true,
+            editing_style: EditingStyle::Standard,
+            ..EditorOptions::default()
+        };
+        let mut harness = Harness::with_options("ab|\ncd", options);
+        harness.keys("<right>");
+        assert_eq!(harness.marked(), "ab\n|cd");
+        harness.keys("<left> <left>");
+        assert_eq!(harness.marked(), "a|b\ncd");
+        harness.keys("S-<right> S-<right>");
+        let selection = harness.editor.view(harness.view).unwrap().selection().primary();
+        assert_eq!((selection.start(), selection.end()), (1, 3), "over the line break");
+    }
+
+    #[test]
     fn test_views_type_at_once_and_escape_stays_in_insert_mode() {
         let mut harness = standard("|one");
         harness.keys("x <esc> y");

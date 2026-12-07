@@ -234,27 +234,49 @@ pub(crate) fn line_down(cx: &mut CommandContext<'_>) {
 }
 
 /// Moves the cursor one character left per count, stopping at the start of
-/// its line.
+/// its line, or going on to the end of the line before where
+/// [`EditorOptions::cross_line_motions`] says.
 pub(crate) fn move_left(cx: &mut CommandContext<'_>) {
+    let crosses = crosses_lines(cx.editor, cx.view);
     let document = cx.editor.document_of(cx.view);
     let mut offset = cx.editor.view_ref(cx.view).cursor();
-    let start = line_start(document, offset);
     for _ in 0..cx.count_or_one() {
-        offset = document.prev_grapheme_boundary(offset).max(start);
+        let start = line_start(document, offset);
+        offset = match offset > start || !crosses || start == 0 {
+            true => document.prev_grapheme_boundary(offset).max(start),
+            false => {
+                let above = document.prev_grapheme_boundary(start);
+                last_cursor_offset(cx.editor, cx.view, above)
+            }
+        };
     }
     finish(cx, MotionKind::Exclusive, offset);
 }
 
 /// Moves the cursor one character right per count, stopping at the last
-/// character of its line, or after it in Insert mode.
+/// character of its line, or after it in Insert mode, or going on to the
+/// start of the line after where [`EditorOptions::cross_line_motions`]
+/// says.
 pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
+    let crosses = crosses_lines(cx.editor, cx.view);
     let document = cx.editor.document_of(cx.view);
     let mut offset = cx.editor.view_ref(cx.view).cursor();
-    let last = last_cursor_offset(cx.editor, cx.view, offset);
     for _ in 0..cx.count_or_one() {
-        offset = document.next_grapheme_boundary(offset).min(last);
+        let last = last_cursor_offset(cx.editor, cx.view, offset);
+        let end = line_end(document, offset);
+        offset = match offset < last || !crosses || end == document.len_chars() {
+            true => document.next_grapheme_boundary(offset).min(last),
+            false => document.next_grapheme_boundary(end),
+        };
     }
     finish(cx, MotionKind::Exclusive, offset);
+}
+
+/// Whether `h` and `l` in `view` go on to the next line at a line's ends:
+/// where [`EditorOptions::cross_line_motions`] says, and never after an
+/// operator.
+fn crosses_lines(editor: &Editor, view: ViewId) -> bool {
+    editor.options().cross_line_motions && editor.view_ref(view).mode() != Mode::OperatorPending
 }
 
 /// `k`: moves the cursor up a line per count, aiming for the goal
@@ -620,7 +642,21 @@ fn prev_word_start(document: &Document, offset: usize, big: bool) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use crate::testing::assert_keys;
+    use crate::options::EditorOptions;
+    use crate::testing::{Harness, assert_keys};
+
+    /// Feeds `keys` to a harness editing `before` with lines crossed, and
+    /// asserts the text and cursor are `after`.
+    #[track_caller]
+    fn assert_crossing(before: &str, keys: &str, after: &str) {
+        let options = EditorOptions {
+            cross_line_motions: true,
+            ..EditorOptions::default()
+        };
+        let mut harness = Harness::with_options(before, options);
+        harness.keys(keys);
+        assert_eq!(harness.marked(), after, "{keys}");
+    }
 
     #[test]
     fn test_g_underscore_goes_to_the_last_non_blank_counting_lines_down() {
@@ -636,6 +672,21 @@ mod tests {
         assert_keys("a|bc", "h h", "|abc");
         assert_keys("|e\u{301}日x", "l", "e\u{301}|日x");
         assert_keys("|e\u{301}日x", "2l", "e\u{301}日|x");
+    }
+
+    #[test]
+    fn test_crossing_lines_h_and_l_and_the_arrows_go_on_to_the_next_line() {
+        assert_crossing("ab|c\nde", "l", "abc\n|de");
+        assert_crossing("abc\n|de", "h", "ab|c\nde");
+        assert_crossing("a|b\n\ncd", "3l", "ab\n\nc|d");
+        assert_crossing("ab\n\nc|d", "3h", "a|b\n\ncd");
+        assert_crossing("|ab", "h", "|ab");
+        assert_crossing("a|b", "l", "a|b");
+        assert_crossing("ab|\ncd", "i <right>", "ab\n|cd");
+        assert_crossing("ab\n|cd", "i <left>", "ab|\ncd");
+        assert_crossing("ab|c\nde", "v l d", "ab|e");
+        assert_crossing("ab|c\nde", "d l", "a|b\nde");
+        assert_crossing("ab\n|cd", "d h", "ab\n|cd");
     }
 
     #[test]
