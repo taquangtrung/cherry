@@ -146,7 +146,7 @@ pub struct EditorOptions {
     /// otherwise they stop there, as in Vim. After an operator they keep
     /// to the line, so `dl` at a line's end still deletes its last
     /// character.
-    pub cross_line_motions: bool,
+    pub char_motions_cross_lines: bool,
     /// Whether `H` and `L` go to the very top and bottom rows of the view
     /// (a count's row from there), inside the scroll margin, the view left
     /// where it is until the cursor moves on; otherwise they stop at the
@@ -315,7 +315,7 @@ impl EditorOptions {
 impl Default for EditorOptions {
     /// The Cherry editing style, auto-indent, incremental search, and matching brackets on and
     /// auto-pairs, automatic completion (after two word characters, at
-    /// once, when turned on), break indent, comment and list continuation, cross line motions, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and screen row motions off, a key timeout of one second for
+    /// once, when turned on), break indent, character motions crossing lines, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and screen row motions off, a key timeout of one second for
     /// ambiguous sequences only,
     /// line numbers and the sign column off,
     /// a scroll margin of 3, tab stops every 4 cells, a text width of 79, indenting by the tab width with tabs,
@@ -330,10 +330,10 @@ impl Default for EditorOptions {
             auto_indent: true,
             auto_pairs: false,
             break_indent: BreakIndent::None,
+            char_motions_cross_lines: false,
             conceal: ConcealMode::RevealCursorLine,
             continue_comments: false,
             continue_lists: false,
-            cross_line_motions: false,
             edge_row_motions: false,
             editing_style: EditingStyle::Cherry,
             escape_drops_prefix: false,
