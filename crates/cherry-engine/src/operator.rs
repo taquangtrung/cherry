@@ -273,10 +273,10 @@ pub(crate) fn substitute_lines(cx: &mut CommandContext<'_>) {
 
 /// `~`: swaps the case of the count of characters from the cursor and
 /// moves past them, staying on the line, or going on to the next line
-/// past its last character where [`EditorOptions::char_motions_cross_lines`] says; in
+/// past its last character where [`EditorOptions::line_crossing_char_motions`] says; in
 /// a visual mode, swaps the case of the selection.
 ///
-/// [`EditorOptions::char_motions_cross_lines`]: crate::EditorOptions::char_motions_cross_lines
+/// [`EditorOptions::line_crossing_char_motions`]: crate::EditorOptions::line_crossing_char_motions
 pub(crate) fn toggle_case_chars(cx: &mut CommandContext<'_>) {
     if act_on_selection(cx, Operator::ToggleCase) {
         return;

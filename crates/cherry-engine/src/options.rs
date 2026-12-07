@@ -140,14 +140,6 @@ pub struct EditorOptions {
     pub auto_pairs: bool,
     /// Where, in a view that wraps, each row a line wraps onto starts.
     pub break_indent: BreakIndent,
-    /// Whether the character motions may move to other lines, as Evil's
-    /// `evil-cross-lines`: the keys that move a character left or right
-    /// (`h`, `l`, the arrows, and with Shift the selection) and `~` go on
-    /// to the line before at a line's start and to the line after at its
-    /// end, in every mode; otherwise they stop there, as in Vim. After an
-    /// operator they keep to the line, so `dl` at a line's end still
-    /// deletes its last character.
-    pub char_motions_cross_lines: bool,
     /// Whether, in a view that wraps, `j` and `k` (and the arrows) move by
     /// display lines, the screen rows a line wraps onto, and `gj` and `gk`
     /// by whole lines, the other way round from Vim. After an operator,
@@ -213,6 +205,14 @@ pub struct EditorOptions {
     /// [`Editor::deadline`](crate::Editor::deadline) names when, and
     /// [`Editor::tick`](crate::Editor::tick) lights them. None by default.
     pub occurrence_delay: Duration,
+    /// Whether the character motions may move to other lines, as Evil's
+    /// `evil-cross-lines`: the keys that move a character left or right
+    /// (`h`, `l`, the arrows, and with Shift the selection) and `~` go on
+    /// to the line before at a line's start and to the line after at its
+    /// end, in every mode; otherwise they stop there, as in Vim. After an
+    /// operator they keep to the line, so `dl` at a line's end still
+    /// deletes its last character.
+    pub line_crossing_char_motions: bool,
     /// Whether a gutter of line numbers is painted left of the text.
     pub line_numbers: bool,
     /// Whether the line number gutter counts lines away from the cursor's
@@ -332,7 +332,6 @@ impl Default for EditorOptions {
             auto_indent: true,
             auto_pairs: false,
             break_indent: BreakIndent::None,
-            char_motions_cross_lines: false,
             conceal: ConcealMode::RevealCursorLine,
             continue_comments: false,
             continue_lists: false,
@@ -346,6 +345,7 @@ impl Default for EditorOptions {
             indent_guides: false,
             key_timeout: DEFAULT_KEY_TIMEOUT,
             light_occurrences: false,
+            line_crossing_char_motions: false,
             line_numbers: false,
             literal_search: false,
             match_brackets: true,

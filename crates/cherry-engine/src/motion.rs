@@ -235,7 +235,7 @@ pub(crate) fn line_down(cx: &mut CommandContext<'_>) {
 
 /// Moves the cursor one character left per count, stopping at the start of
 /// its line, or going on to the end of the line before where
-/// [`EditorOptions::char_motions_cross_lines`] says.
+/// [`EditorOptions::line_crossing_char_motions`] says.
 pub(crate) fn move_left(cx: &mut CommandContext<'_>) {
     let crosses = crosses_lines(cx.editor, cx.view);
     let document = cx.editor.document_of(cx.view);
@@ -255,7 +255,7 @@ pub(crate) fn move_left(cx: &mut CommandContext<'_>) {
 
 /// Moves the cursor one character right per count, stopping at the last
 /// character of its line, or after it in Insert mode, or going on to the
-/// start of the line after where [`EditorOptions::char_motions_cross_lines`]
+/// start of the line after where [`EditorOptions::line_crossing_char_motions`]
 /// says.
 pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
     let crosses = crosses_lines(cx.editor, cx.view);
@@ -273,10 +273,10 @@ pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
 }
 
 /// Whether the horizontal motions in `view` go on to the next line at a
-/// line's ends: where [`EditorOptions::char_motions_cross_lines`] says, and never after
+/// line's ends: where [`EditorOptions::line_crossing_char_motions`] says, and never after
 /// an operator.
 pub(crate) fn crosses_lines(editor: &Editor, view: ViewId) -> bool {
-    editor.options().char_motions_cross_lines && editor.view_ref(view).mode() != Mode::OperatorPending
+    editor.options().line_crossing_char_motions && editor.view_ref(view).mode() != Mode::OperatorPending
 }
 
 /// `k`: moves the cursor up a line per count, aiming for the goal
@@ -650,7 +650,7 @@ mod tests {
     #[track_caller]
     fn assert_crossing(before: &str, keys: &str, after: &str) {
         let options = EditorOptions {
-            char_motions_cross_lines: true,
+            line_crossing_char_motions: true,
             ..EditorOptions::default()
         };
         let mut harness = Harness::with_options(before, options);
