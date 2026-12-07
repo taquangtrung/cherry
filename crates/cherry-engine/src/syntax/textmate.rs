@@ -360,6 +360,16 @@ impl TextMateGrammars {
         Some(names)
     }
 
+    /// The comments of `text`, the file at `path`, as its grammar reads
+    /// them: each a byte range of `text`, its delimiters included, a range
+    /// on each line of one over several, a docstring counted as one; `None`
+    /// for a text in no language with a grammar.
+    pub fn comments(&self, path: impl AsRef<Path>, text: &str) -> Option<Vec<Range<usize>>> {
+        let language = self.languages.detect(path, text)?;
+        let grammar = self.grammar_of(language)?;
+        Some(syntactic::comment_ranges(&mut tokenizer(grammar), text))
+    }
+
     /// A highlighter of lines in `language`, if it has a grammar.
     fn line_highlighter_of(&self, language: &Language) -> Option<LineHighlighter> {
         let grammar = self.grammar_of(language)?;
@@ -1171,6 +1181,19 @@ mod tests {
                 .line_highlighter_named("no-such-language")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn test_comments_are_read_in_the_language_the_path_names() {
+        let grammars = TextMateGrammars::new();
+        let text = "# one\n// two\n";
+        let comments = |path: &str| -> Option<Vec<&str>> {
+            let ranges = grammars.comments(path, text)?;
+            Some(ranges.into_iter().map(|range| &text[range]).collect())
+        };
+        assert_eq!(comments("a.py"), Some(vec!["# one"]));
+        assert_eq!(comments("a.rs"), Some(vec!["// two"]));
+        assert_eq!(comments("a.unknown-kind"), None, "no grammar");
     }
 
     #[test]
