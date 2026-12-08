@@ -624,7 +624,7 @@ mod tests {
     use super::access::node_id;
     use super::draw::{
         MarkKind, PHRASE_COLORS, cell_style, fill_cells, guide_color, highlight_colors, is_guide,
-        occurrence_color, overlay_preedit, rows_line_up,
+        occurrence_color, occurrence_fill, overlay_preedit, rows_line_up,
     };
     use super::input::{PointerInput, typed_key};
     use super::*;
@@ -783,11 +783,26 @@ mod tests {
             &surface, cursor, &theme, &colors, looks, &mut cells, &mut marks,
         );
         assert!(marks.is_empty(), "no outline");
-        let fill = CellColor::Rgb(theme.border);
-        let at = |row, col| cells.cell(row, col).expect("in the grid").style.background;
-        assert_eq!(at(0, 5), fill, "the other use on the cursor's line");
-        assert_eq!(at(1, 0), fill, "and on the next");
-        assert_ne!(at(0, 3), fill, "the word between not");
+        let at = |row, col| cells.cell(row, col).expect("in the grid").style;
+        let on_line = CellColor::Rgb(occurrence_fill(&theme, theme.cursor_line));
+        let off_line = CellColor::Rgb(occurrence_fill(&theme, theme.background));
+        assert_eq!(
+            at(0, 5).background,
+            on_line,
+            "the other use on the cursor's line"
+        );
+        assert_eq!(at(1, 0).background, off_line, "and on the next");
+        assert_ne!(
+            on_line,
+            CellColor::Rgb(theme.cursor_line),
+            "seen on the cursor line"
+        );
+        assert_ne!(at(0, 3).background, on_line, "the word between not");
+        assert_eq!(
+            at(1, 0).foreground,
+            at(0, 3).foreground,
+            "the text keeps its color"
+        );
     }
 
     #[test]

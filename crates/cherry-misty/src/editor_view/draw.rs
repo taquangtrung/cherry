@@ -43,6 +43,11 @@ const GUIDE_INSET: f32 = 1.0;
 /// stand out as rules of their own.
 const GUIDE_FADE: f32 = 0.6;
 
+/// How much of the text color a filled occurrence of a word mixes into the
+/// background under it: a faint tint that shows the word's other uses
+/// without pulling the eye or touching the text's own colors.
+const OCCURRENCE_FILL_SHARE: f32 = 0.1;
+
 /// How thick the outline around a lit occurrence of a word, or a matching
 /// bracket, is drawn, in logical pixels.
 const OUTLINE_WIDTH: f32 = 1.0;
@@ -591,7 +596,11 @@ pub(super) fn fill_cells(
                 style.background = plain;
             }
             if filled && style.background == plain {
-                style.background = CellColor::Rgb(theme.border);
+                let under = match on_cursor_line {
+                    true => theme.cursor_line,
+                    false => theme.background,
+                };
+                style.background = CellColor::Rgb(occurrence_fill(theme, under));
             }
             if guide {
                 style.attributes = style.attributes | Attributes::CONCEAL;
@@ -794,6 +803,13 @@ fn palette_color(theme: &Theme, index: u8) -> Rgb {
 /// color, faded toward the background.
 pub(super) fn guide_color(theme: &Theme) -> Rgb {
     theme.border.mix(theme.background, GUIDE_FADE)
+}
+
+/// The fill of an occurrence of a word over `under` in `theme`: `under` a
+/// step toward the text color, faint on the background and the cursor
+/// line alike.
+pub(super) fn occurrence_fill(theme: &Theme, under: Rgb) -> Rgb {
+    under.mix(theme.foreground, OCCURRENCE_FILL_SHARE)
 }
 
 /// The color occurrences of a word are outlined in under `theme`: its
