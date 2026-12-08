@@ -102,8 +102,7 @@ const MULTI_CLICK_INTERVAL: Duration = Duration::from_millis(400);
 pub enum MarkLook {
     /// On the border color, filling the text's cells.
     Background,
-    /// Outlined in the muted color, a little inside its row, so marks on
-    /// lines one under the other stay apart.
+    /// Outlined in the muted color, the whole height of its row.
     #[default]
     Border,
 }
@@ -792,7 +791,7 @@ mod tests {
     }
 
     #[test]
-    fn test_outlines_on_lines_one_under_the_other_stay_apart() {
+    fn test_an_outline_spans_its_whole_row() {
         let theme = Theme::dark();
         let options = EditorOptions {
             light_occurrences: true,
@@ -812,15 +811,14 @@ mod tests {
         let metrics = snapshot.metrics();
         let x = (metrics.width / 2.0).floor();
         let outline = occurrence_color(&theme);
-        assert_eq!(snapshot.pixel(x, 1.0), outline, "the top edge, inset");
-        assert_ne!(snapshot.pixel(x, 0.0), outline, "a gap above it");
+        assert_eq!(snapshot.pixel(x, 0.0), outline, "its top edge");
         let between = metrics.height.round();
-        assert_ne!(
+        assert_eq!(
             snapshot.pixel(x, between - 1.0),
             outline,
-            "a gap under the first"
+            "the bottom edge, on its last"
         );
-        assert_ne!(snapshot.pixel(x, between), outline, "and over the second");
+        assert_eq!(snapshot.pixel(x, between), outline, "the next row's top");
     }
 
     #[test]

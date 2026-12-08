@@ -47,11 +47,6 @@ const GUIDE_FADE: f32 = 0.6;
 /// bracket, is drawn, in logical pixels.
 const OUTLINE_WIDTH: f32 = 1.0;
 
-/// How far an outline sits inside its row at the top and the bottom, in
-/// logical pixels, so outlines on lines one under the other leave a gap
-/// between them rather than read as one thick line.
-const OUTLINE_INSET: f32 = 1.0;
-
 /// How wide the bar down a changed line's sign cell is drawn, and how
 /// thick the tick where lines were deleted, in logical pixels.
 const CHANGE_BAR_WIDTH: f32 = 2.0;
@@ -174,7 +169,6 @@ impl EditorView {
             }
         }
         let thickness = (OUTLINE_WIDTH * scale_factor).round().max(1.0);
-        let outline_inset = (OUTLINE_INSET * scale_factor).round();
         let bar = (CHANGE_BAR_WIDTH * scale_factor).round().max(1.0);
         for mark in marks {
             let left = (origin.x + mark.cols.start as f32 * metrics.width).round();
@@ -208,7 +202,6 @@ impl EditorView {
                 }
                 MarkKind::Bracket | MarkKind::Occurrence => {
                     let color = occurrence_color(theme);
-                    let (top, bottom) = (top + outline_inset, bottom - outline_inset);
                     let height = bottom - top;
                     for edge in [
                         Rect::new(left, top, width, thickness),
