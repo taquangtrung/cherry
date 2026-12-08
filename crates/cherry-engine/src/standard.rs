@@ -330,11 +330,14 @@ fn extend_selection(cx: &mut CommandContext<'_>, motion: fn(&mut CommandContext<
     let anchor = cx.editor.view_ref(cx.view).selection().primary().anchor;
     motion(cx);
     let state = cx.editor.view_ref(cx.view);
-    let (head, goal) = (state.cursor(), state.goal_column());
+    let (head, goal, row_goal) = (state.cursor(), state.goal_column(), state.row_goal());
     let selection = Selection::single(Range::new(anchor, head));
     cx.editor.view_mut(cx.view).set_selection(selection);
     if let Some(goal) = goal {
         cx.editor.set_goal_column(cx.view, goal);
+    }
+    if let Some(row_goal) = row_goal {
+        cx.editor.set_row_goal(cx.view, row_goal);
     }
 }
 

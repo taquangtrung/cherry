@@ -166,6 +166,9 @@ pub struct View {
     /// The display column up and down motions aim for, kept across lines
     /// too short to reach it; `None` until such a motion sets it.
     goal_column: Option<usize>,
+    /// The cell in its screen row `gj` and `gk` aim for, kept across rows
+    /// too short to reach it; `None` until such a motion sets it.
+    row_goal: Option<usize>,
     /// The rows `C-d` and `C-u` scroll, set by a count before either as
     /// Vim's `scroll` option is; `None` (half the rows) until then and
     /// again once the number of rows changes.
@@ -750,6 +753,7 @@ impl View {
             document,
             extra_cursors: ExtraCursors::default(),
             goal_column: None,
+            row_goal: None,
             half_page: None,
             insert_start: None,
             insert_after: None,
@@ -974,6 +978,11 @@ impl View {
     /// The display column up and down motions aim for, if one is set.
     pub(crate) fn goal_column(&self) -> Option<usize> {
         self.goal_column
+    }
+
+    /// The cell in its screen row `gj` and `gk` aim for, if one is set.
+    pub(crate) fn row_goal(&self) -> Option<usize> {
+        self.row_goal
     }
 
     /// Opens `prompt` and enters command-line mode, keeping a waiting
@@ -1367,20 +1376,21 @@ impl View {
         (target != cursor).then(|| area.offset_in_row(target, cell.x))
     }
 
-    /// The char offset `count` screen rows below `offset` (above it when
-    /// not `down`), at the same cell of its row or as near as the row
-    /// allows; as far as the document goes, `None` when it cannot move.
+    /// The char offset `count` screen rows below the cursor (above it when
+    /// not `down`), at cell `goal` of its row, else the cursor's own cell,
+    /// or as near as the row allows; as far as the document goes, `None`
+    /// when it cannot move. The cell aimed at comes with it.
     pub(crate) fn offset_rows_away(
         &self,
         document: &Document,
         decorations: &Decorations,
         options: &EditorOptions,
-        offset: usize,
         down: bool,
         count: usize,
-    ) -> Option<usize> {
+        goal: Option<usize>,
+    ) -> Option<(usize, usize)> {
         let area = self.area(document, decorations, options);
-        let (line, cell) = area.locate(offset);
+        let (line, cell) = area.locate(self.cursor());
         let from = ScreenRow {
             line,
             row: cell.row,
@@ -1398,7 +1408,8 @@ impl View {
             };
             target = next?;
         }
-        (target != from).then(|| area.offset_in_row(target, cell.x))
+        let x = goal.unwrap_or(cell.x);
+        (target != from).then(|| (area.offset_in_row(target, x), x))
     }
 
     /// The char offset shown at `place` of the screen row char `offset` of
@@ -1649,6 +1660,11 @@ impl View {
         self.goal_column = Some(goal_column);
     }
 
+    /// Sets the cell in its screen row `gj` and `gk` aim for.
+    pub(crate) fn set_row_goal(&mut self, row_goal: usize) {
+        self.row_goal = Some(row_goal);
+    }
+
     /// Switches to `mode`, dropping any pending keys, count, and selected
     /// register, and the waiting operator unless `mode` is operator-pending
     /// or command-line. Leaving the visual modes remembers the selection
@@ -1694,11 +1710,12 @@ impl View {
     }
 
     /// Replaces the cursors and selected ranges, forgetting the goal
-    /// column; call [`View::scroll_to_cursor`] after to keep the cursor in
-    /// sight.
+    /// column and the row goal; call [`View::scroll_to_cursor`] after to
+    /// keep the cursor in sight.
     pub(crate) fn set_selection(&mut self, selection: Selection) {
         self.selection = selection;
         self.goal_column = None;
+        self.row_goal = None;
     }
 
     /// Takes the change being recorded for `.`.

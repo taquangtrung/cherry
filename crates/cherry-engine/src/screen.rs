@@ -21,7 +21,9 @@
 //!   their edge), kept inside the scroll margin unless the document's
 //!   start or end is in sight. Linewise jumps.
 //! - `gj` and `gk` move a screen row down or up, which differs from `j`
-//!   and `k` on soft-wrapped lines; exclusive.
+//!   and `k` on soft-wrapped lines; exclusive. They keep the cell they
+//!   started from across rows too short to reach it, as `j` and `k` keep
+//!   their column, and after `$` keep to each row's end.
 //! - `toggle-wrap`, bound to no key, turns soft wrap on or off in the view
 //!   alone, over the editor's `wrap` option.
 
@@ -32,7 +34,7 @@ use super::mark::jump_to;
 use super::motion::{
     fail, finish, first_non_blank_of_line, last_cursor_offset, line_down, line_up, move_lines,
 };
-use super::operator::MotionKind;
+use super::operator::{MotionKind, operate};
 use super::options::ViewOptions;
 use super::view::{CursorPlace, RowPlace};
 
@@ -283,17 +285,26 @@ fn goto_screen_line(cx: &mut CommandContext<'_>, edge: ScreenEdge) {
     }
 }
 
-/// Moves the cursor a screen row per count, down or up.
+/// Moves the cursor a screen row per count, down or up, aiming for the
+/// row goal: the cell it started from, kept across rows too short to reach
+/// it, or every row's end after `$`.
 pub(crate) fn move_screen_rows(cx: &mut CommandContext<'_>, down: bool) {
-    let cursor = cx.editor.view_ref(cx.view).cursor();
-    let Some(offset) = cx
+    let state = cx.editor.view_ref(cx.view);
+    let goal = match state.goal_column() {
+        Some(usize::MAX) => Some(usize::MAX),
+        _ => state.row_goal(),
+    };
+    let Some((offset, x)) = cx
         .editor
-        .offset_rows_away(cx.view, cursor, down, cx.count_or_one())
+        .offset_rows_away(cx.view, down, cx.count_or_one(), goal)
     else {
         return fail(cx);
     };
     let target = offset.min(last_cursor_offset(cx.editor, cx.view, offset));
-    finish(cx, MotionKind::Exclusive, target);
+    if !operate(cx, MotionKind::Exclusive, target) {
+        cx.editor.set_cursor(cx.view, target);
+        cx.editor.set_row_goal(cx.view, x);
+    }
 }
 
 /// Moves the cursor to `offset`, kept off the line end outside Insert mode.
@@ -683,6 +694,40 @@ mod tests {
         assert_eq!(harness.marked(), "a|bcdefgh\nxy");
         harness.keys("j");
         assert_eq!(harness.marked(), "abcdefgh\nx|y", "j goes by lines");
+    }
+
+    #[test]
+    fn test_gj_and_gk_keep_the_cell_across_a_row_too_short_to_reach_it() {
+        let options = EditorOptions {
+            wrap: true,
+            ..EditorOptions::default()
+        };
+        let mut harness = Harness::with_options("abc|defgh\nxy\nabcdefgh", options);
+        harness.editor.resize_view(harness.view, 4, 5);
+        harness.keys("g j");
+        assert_eq!(harness.marked(), "abcdefg|h\nxy\nabcdefgh");
+        harness.keys("g j");
+        assert_eq!(harness.marked(), "abcdefgh\nx|y\nabcdefgh");
+        harness.keys("g j");
+        assert_eq!(
+            harness.marked(),
+            "abcdefgh\nxy\nabc|defgh",
+            "back at the cell it started from"
+        );
+        harness.keys("2 g k");
+        assert_eq!(harness.marked(), "abcdefg|h\nxy\nabcdefgh", "up too");
+        harness.keys("h 2 g j");
+        assert_eq!(
+            harness.marked(),
+            "abcdefgh\nxy\nab|cdefgh",
+            "another motion sets a new goal"
+        );
+        harness.keys("g g $ g k");
+        assert_eq!(
+            harness.marked(),
+            "abc|defgh\nxy\nabcdefgh",
+            "after $, each row's end"
+        );
     }
 
     #[test]

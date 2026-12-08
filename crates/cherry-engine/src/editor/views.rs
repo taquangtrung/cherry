@@ -250,15 +250,16 @@ impl Editor {
         state.scroll_rows(document, decorations, &options, down, count)
     }
 
-    /// The char offset `count` screen rows below `offset` in `view` (above
-    /// when not `down`), `None` when it cannot move.
+    /// The char offset `count` screen rows below the cursor of `view`
+    /// (above when not `down`), at cell `goal` of its row, else the
+    /// cursor's own, with the cell aimed at; `None` when it cannot move.
     pub(crate) fn offset_rows_away(
         &self,
         view: ViewId,
-        offset: usize,
         down: bool,
         count: usize,
-    ) -> Option<usize> {
+        goal: Option<usize>,
+    ) -> Option<(usize, usize)> {
         let state = &self.views[view];
         let document = &self.documents[state.document()].document;
         let decorations = &self.documents[state.document()].decorations;
@@ -266,9 +267,9 @@ impl Editor {
             document,
             decorations,
             &self.layout_options(view),
-            offset,
             down,
             count,
+            goal,
         )
     }
 
@@ -328,6 +329,11 @@ impl Editor {
     /// Sets the display column up and down motions in `view` aim for.
     pub(crate) fn set_goal_column(&mut self, view: ViewId, goal_column: usize) {
         self.views[view].set_goal_column(goal_column);
+    }
+
+    /// Sets the cell in its screen row `gj` and `gk` in `view` aim for.
+    pub(crate) fn set_row_goal(&mut self, view: ViewId, row_goal: usize) {
+        self.views[view].set_row_goal(row_goal);
     }
 
     /// Switches `view` to `mode`; Insert and Replace mode in a read-only
