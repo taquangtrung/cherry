@@ -3421,6 +3421,8 @@ dependencies = [
 [[package]]
 name = "syntactic"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b50d886e1e2b5f0fd537612886866b5e8f412c468accd4f4e87fa1a359cba614"
 dependencies = [
  "boxcar",
  "memchr",
@@ -3439,6 +3441,8 @@ dependencies = [
 [[package]]
 name = "syntactic-grammars"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72cae5591f18a02d734e3e248362c7298b272585b171b90f7fde41c373ea314a"
 
 [[package]]
 name = "sys-locale"
