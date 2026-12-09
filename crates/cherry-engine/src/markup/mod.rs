@@ -10,8 +10,12 @@
 //!   an outline is written for: Markdown headings, INI and TOML sections,
 //!   YAML and JSON keys, LaTeX sections, and KDL nodes.
 //! - [`register_markdown_commands`] adds commands for writing Markdown:
-//!   heading steps, promoting and demoting, task boxes, emphasis, and
-//!   renumbering a list.
+//!   heading steps, promoting and demoting, task boxes, and renumbering a
+//!   list.
+//! - [`register_style_commands`] adds the commands every markup has its
+//!   own way of writing: bold, italic, code, math, and strikethrough, a
+//!   link, and a word count, in Markdown, LaTeX, Typst, Org, or HTML by the
+//!   document's [`Markup`].
 //!
 //! ```
 //! use cherry_engine::{Editor, EditorOptions};
@@ -30,8 +34,10 @@ mod conceal;
 mod markdown;
 mod numbering;
 mod outline;
+mod style;
 
 pub use conceal::markdown_conceals;
 pub use markdown::register_markdown_commands;
 pub use numbering::{HeadingNumber, heading_numbers};
 pub use outline::{Format, OutlineEntry, outline};
+pub use style::{InlineStyle, Markup, register_style_commands};

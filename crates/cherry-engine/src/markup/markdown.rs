@@ -9,12 +9,11 @@
 //!   them to the indent of the list item there.
 //! - `markdown-toggle-task` ticks the task (`- [ ]`) on the cursor's line,
 //!   or unticks it.
-//! - `markdown-bold`, `markdown-italic`, and `markdown-code` wrap the word
-//!   under the cursor in `**`, `_`, or backticks, or unwrap it.
 //! - `markdown-renumber` numbers the ordered list the cursor is in again,
 //!   from its first item's number, items nested deeper left as they are.
-
-use std::ops::Range;
+//!
+//! Bold, italic, and code are the style commands of every markup
+//! ([`super::register_style_commands`]).
 
 use crate::{CommandContext, CommandError, Document, Edit, Editor, Position};
 
@@ -38,11 +37,8 @@ const TASK_DONE: &str = "[x] ";
 type Run = fn(&mut CommandContext<'_>);
 
 /// Each command: its id and what it runs.
-const COMMANDS: [(&str, Run); 9] = [
-    ("markdown-bold", bold),
-    ("markdown-code", code),
+const COMMANDS: [(&str, Run); 6] = [
     ("markdown-demote", demote),
-    ("markdown-italic", italic),
     ("markdown-next-heading", next_heading),
     ("markdown-previous-heading", previous_heading),
     ("markdown-promote", promote),
@@ -110,21 +106,6 @@ fn toggle_task(cx: &mut CommandContext<'_>) {
         };
         Some(format!("{}{toggled}", &text[..marker_end]))
     });
-}
-
-/// `markdown-bold`.
-fn bold(cx: &mut CommandContext<'_>) {
-    wrap_word(cx, "**");
-}
-
-/// `markdown-italic`.
-fn italic(cx: &mut CommandContext<'_>) {
-    wrap_word(cx, "_");
-}
-
-/// `markdown-code`.
-fn code(cx: &mut CommandContext<'_>) {
-    wrap_word(cx, "`");
 }
 
 /// `markdown-renumber`: the ordered list around the cursor's line numbered
@@ -215,64 +196,10 @@ fn edit_line(cx: &mut CommandContext<'_>, change: impl Fn(&str) -> Option<String
         .set_cursor(cx.view, new_end.saturating_sub(from_end).max(start));
 }
 
-/// Wraps the word under the cursor in `marker` on both sides, or unwraps
-/// it when it is wrapped so already.
-fn wrap_word(cx: &mut CommandContext<'_>, marker: &str) {
-    let Some((document, cursor)) = state(cx) else {
-        return;
-    };
-    let Some(word) = word_at(document, cursor) else {
-        return;
-    };
-    let len = marker.chars().count();
-    let before = word
-        .start
-        .checked_sub(len)
-        .map(|start| document.slice(start..word.start));
-    let after =
-        (word.end + len <= document.len_chars()).then(|| document.slice(word.end..word.end + len));
-    let wrapped = before.as_deref() == Some(marker) && after.as_deref() == Some(marker);
-    let edits = match wrapped {
-        true => vec![
-            Edit::new(word.start - len..word.start, ""),
-            Edit::new(word.end..word.end + len, ""),
-        ],
-        false => vec![
-            Edit::new(word.start..word.start, marker),
-            Edit::new(word.end..word.end, marker),
-        ],
-    };
-    cx.editor.apply_edits(cx.view, edits);
-}
-
 /// The document of the view `cx` runs in and its cursor.
 fn state<'a>(cx: &'a CommandContext<'_>) -> Option<(&'a Document, usize)> {
     let view = cx.editor.view(cx.view)?;
     Some((cx.editor.document(view.document())?, view.cursor()))
-}
-
-/// The chars of the word (letters, digits, underscores) at `offset`.
-fn word_at(document: &Document, offset: usize) -> Option<Range<usize>> {
-    let len = document.len_chars();
-    let is_word = |at: usize| {
-        at < len
-            && document
-                .slice(at..at + 1)
-                .chars()
-                .all(|c| c.is_alphanumeric() || c == '_')
-    };
-    if !is_word(offset) {
-        return None;
-    }
-    let mut start = offset;
-    while start > 0 && is_word(start - 1) {
-        start -= 1;
-    }
-    let mut end = offset;
-    while is_word(end) {
-        end += 1;
-    }
-    Some(start..end)
 }
 
 /// How deep the heading `text` is, or 0 when it is none.
@@ -357,10 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn test_words_wrap_and_unwrap_and_lists_renumber() {
-        assert_eq!(ran("a word b", 3, "markdown-bold").0, "a **word** b");
-        assert_eq!(ran("a **word** b", 5, "markdown-bold").0, "a word b");
-        assert_eq!(ran("x `y`", 3, "markdown-code").0, "x y");
+    fn test_lists_renumber() {
         let list = "3. a\n7. b\n   - c\n1. d\ntext";
         assert_eq!(
             ran(list, 0, "markdown-renumber").0,
