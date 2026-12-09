@@ -74,8 +74,8 @@ use cherry_engine::{
 use misty::grid::{Attributes, CellBuffer};
 use misty::widgets::Tooltip;
 use misty::{
-    CellMetrics, ClipboardKind, EventCx, Font, Frame, Input, Mods, Point, Preedit, Rect, Response,
-    Rgb, SmoothScroll, SystemClipboard, Theme, Widget,
+    CellMetrics, ClipboardKind, CursorIcon, EventCx, Font, Frame, Input, Mods, Point, Preedit,
+    Rect, Response, Rgb, SmoothScroll, SystemClipboard, Theme, Widget,
 };
 
 use self::draw::{Glided, Mark};
@@ -330,6 +330,13 @@ impl EditorView {
     /// whole width, or shows it again; it shows by default.
     pub fn set_scrollbar_hidden(&mut self, hidden: bool) {
         self.scrollbar_hidden = hidden;
+    }
+
+    /// The pointer's shape over `point`, as misty asks it: the arrow over
+    /// the scrollbar, where a press scrolls rather than placing the cursor;
+    /// `None` elsewhere, leaving the host's text beam.
+    pub fn cursor_at(&self, point: Point) -> Option<CursorIcon> {
+        self.scrollbar.is_over(point).then_some(CursorIcon::Default)
     }
 
     /// Draws the bracket at the cursor and the one matching it as `look`
@@ -1020,6 +1027,25 @@ mod tests {
         assert!(rows_line_up(&down, &top, -1), "and back up");
         assert!(!rows_line_up(&top, &down, 2));
         assert!(!rows_line_up(&top, &lines(&["two", "six"]), 1), "resized");
+    }
+
+    #[test]
+    fn test_the_pointer_is_the_arrow_over_the_scrollbar_and_left_to_the_host_over_text() {
+        let window = TestWindow::new(400, 400);
+        let metrics = window.frame().cell_metrics();
+        let text: String = (0..200).map(|line| format!("line {line}\n")).collect();
+        let mut editor = Editor::new(EditorOptions::default());
+        let document = editor.open_document(&text);
+        let id = editor.new_view(document).expect("a view");
+        let mut view = EditorView::new(id);
+        let area = Rect::new(0.0, 0.0, 20.0 * metrics.width, 10.0 * metrics.height);
+        let mut frame = window.frame();
+        view.lend(&mut editor)
+            .draw(&mut frame, area, &Theme::dark());
+        let middle = area.height / 2.0;
+        let edge = Point::new(area.width - 1.0, middle);
+        assert_eq!(view.cursor_at(edge), Some(CursorIcon::Default));
+        assert_eq!(view.cursor_at(Point::new(metrics.width, middle)), None);
     }
 
     #[test]

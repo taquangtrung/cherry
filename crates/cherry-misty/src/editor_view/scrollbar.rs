@@ -168,7 +168,7 @@ impl Scrollbar {
     }
 
     /// Whether `point` is over the strip, while the scrollbar shows.
-    fn is_over(&self, point: Point) -> bool {
+    pub(super) fn is_over(&self, point: Point) -> bool {
         self.layout
             .is_some_and(|layout| layout.strip.contains(point))
     }
