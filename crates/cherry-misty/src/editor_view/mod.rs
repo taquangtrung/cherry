@@ -623,8 +623,9 @@ mod tests {
 
     use super::access::node_id;
     use super::draw::{
-        MarkKind, PHRASE_COLORS, cell_style, fill_cells, guide_color, highlight_colors, is_guide,
-        occurrence_color, occurrence_fill, overlay_preedit, rows_line_up,
+        MarkKind, PHRASE_COLORS, cell_style, clamp_to_margin, fill_cells, guide_color,
+        highlight_colors, is_guide, occurrence_color, occurrence_fill, overlay_preedit,
+        rows_line_up,
     };
     use super::input::{PointerInput, typed_key};
     use super::*;
@@ -1061,17 +1062,15 @@ mod tests {
         let document = editor.open_document(&text);
         let id = editor.new_view(document).expect("a view");
         let mut view = EditorView::new(id);
-        // Ten rows, so twelve lines down is a short scroll.
+        // Ten rows, so half a screen down is a short scroll.
         let area = Rect::new(0.0, 0.0, 20.0 * metrics.width, 10.0 * metrics.height);
         let draw = |editor: &mut Editor, view: &mut EditorView| {
             let mut frame = window.frame();
             view.lend(editor).draw(&mut frame, area, &theme);
         };
         draw(&mut editor, &mut view);
-        for _ in 0..12 {
-            let key = cherry_engine::keys::parse_key("j").expect("a key");
-            editor.handle_key(id, key, clock::now());
-        }
+        let key = cherry_engine::keys::parse_key("C-d").expect("a key");
+        editor.handle_key(id, key, clock::now());
         draw(&mut editor, &mut view);
         assert!(
             view.motion.is_animating(Instant::now()),
@@ -1084,6 +1083,58 @@ mod tests {
         assert!(
             !view.motion.is_animating(Instant::now()),
             "a long one jumps"
+        );
+    }
+
+    #[test]
+    fn test_a_glide_never_draws_the_cursor_inside_the_scroll_margin() {
+        // Ten rows and a margin of three: the cursor rests on rows 3 to 6.
+        assert_eq!(
+            clamp_to_margin(2.0, 6, 10, 3),
+            0.0,
+            "not pushed down into it",
+        );
+        assert_eq!(clamp_to_margin(-2.0, 3, 10, 3), 0.0, "nor up into it");
+        assert_eq!(clamp_to_margin(5.0, 2, 10, 3), 4.0, "as far as the margin");
+        assert_eq!(
+            clamp_to_margin(-1.0, 1, 10, 3),
+            0.0,
+            "near the start, no further",
+        );
+        assert_eq!(
+            clamp_to_margin(1.0, 0, 3, 3),
+            1.0,
+            "a margin wider than half"
+        );
+    }
+
+    #[test]
+    fn test_holding_j_past_the_margin_scrolls_without_a_glide() {
+        let theme = Theme::dark();
+        let window = TestWindow::new(400, 400);
+        let metrics = window.frame().cell_metrics();
+        let text: String = (0..200).map(|line| format!("line {line}\n")).collect();
+        let mut editor = Editor::new(EditorOptions::default());
+        let document = editor.open_document(&text);
+        let id = editor.new_view(document).expect("a view");
+        let mut view = EditorView::new(id);
+        let area = Rect::new(0.0, 0.0, 20.0 * metrics.width, 10.0 * metrics.height);
+        let press_j_and_draw = |editor: &mut Editor, view: &mut EditorView| {
+            let key = cherry_engine::keys::parse_key("j").expect("a key");
+            editor.handle_key(id, key, clock::now());
+            let mut frame = window.frame();
+            view.lend(editor).draw(&mut frame, area, &theme);
+        };
+        for _ in 0..20 {
+            press_j_and_draw(&mut editor, &mut view);
+            assert!(
+                !view.motion.is_animating(Instant::now()),
+                "the cursor stays out of the margin on every frame"
+            );
+        }
+        assert!(
+            editor.view(id).expect("the view").scroll().line > 0,
+            "it scrolled"
         );
     }
 

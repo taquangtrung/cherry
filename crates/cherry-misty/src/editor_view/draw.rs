@@ -305,7 +305,8 @@ impl EditorView {
         if let (Some(old), Some(new)) = (self.scroll, scroll)
             && old != new
         {
-            self.follow_scroll(old, new, now);
+            let margin = editor.options().scroll_margin;
+            self.follow_scroll(old, new, margin, now);
         }
         self.scroll = scroll;
         mem::swap(&mut self.cells, &mut self.next);
@@ -390,12 +391,19 @@ impl EditorView {
     /// than a screen away counting a glide already under way. Otherwise
     /// the text jumps. A scroll in the middle of a glide glides on from
     /// where the text is, the frames before it kept to fill the rows it
-    /// has not reached.
-    fn follow_scroll(&mut self, old: ScrollOffset, new: ScrollOffset, now: Instant) {
+    /// has not reached. The glide never draws the cursor inside the
+    /// `margin` rows the view keeps it out of, so a scroll that follows the
+    /// cursor past the margin, as `j` held down does, jumps instead.
+    fn follow_scroll(&mut self, old: ScrollOffset, new: ScrollOffset, margin: usize, now: Instant) {
         let shift = new.line as isize - old.line as isize;
         let rows = self.next.rows();
         let start = self.motion.position(now) + shift as f32;
-        let lines_up = old.row == 0
+        let start = match self.next.cursor() {
+            Some(cursor) => clamp_to_margin(start, cursor.row, rows, margin),
+            None => start,
+        };
+        let lines_up = start != 0.0
+            && old.row == 0
             && new.row == 0
             && old.column == new.column
             && shift != 0
@@ -484,6 +492,18 @@ pub(super) fn highlight_colors(theme: &Theme) -> Vec<HighlightStyle> {
 #[cfg(not(any(feature = "syntax-engine", feature = "syntax-textmate")))]
 pub(super) fn highlight_colors(_theme: &Theme) -> Vec<HighlightStyle> {
     Vec::new()
+}
+
+/// `start`, the rows a glide begins below the text's place (above it when
+/// negative), cut so the cursor, on row `cursor` of a view `rows` tall,
+/// is drawn no further into the `margin` rows at either edge than it
+/// stands at rest, as near the document's ends.
+pub(super) fn clamp_to_margin(start: f32, cursor: usize, rows: usize, margin: usize) -> f32 {
+    let margin = margin.min(rows.saturating_sub(1) / 2);
+    let lowest = cursor.min(margin) as f32;
+    let highest = cursor.max(rows.saturating_sub(1 + margin)) as f32;
+    let cursor = cursor as f32;
+    start.clamp(lowest - cursor, highest - cursor)
 }
 
 /// Whether `new` shows the rows of `old` moved up by `shift` rows (down
