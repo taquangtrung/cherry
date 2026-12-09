@@ -2,9 +2,9 @@
 //! them, the default key tables that bind keys to those ids, one table per
 //! mode, and the keys a host binds on top.
 //!
-//! A key table names every binding once (id, title, group, default keys),
-//! so dispatch and help read the same source; the registry gives each id
-//! its function. Every id a table binds must be registered.
+//! Each built-in command is written once, with its [`CommandInfo`] (id,
+//! title, search words) and the function that runs it; a key table binds
+//! default keys to ids. Every id a table binds must be registered.
 //!
 //! # Host commands
 //!
@@ -18,6 +18,7 @@
 //! keys of an id in a mode, the way a user's configuration rebinds.
 
 mod defaults;
+mod info;
 
 use std::borrow::Borrow;
 use std::collections::HashMap;
@@ -46,6 +47,8 @@ use self::defaults::{
     SCROLL_BINDINGS, STANDARD_INSERT_BINDINGS, TEXT_OBJECT_BINDINGS, VIM_INSERT_BINDINGS,
     VIM_PROMPT_BINDINGS, VISUAL_BINDINGS,
 };
+
+pub use self::info::CommandInfo;
 
 // ========================================================================
 // Data Structures
@@ -115,8 +118,9 @@ pub struct KeyHint {
     pub continues: bool,
     /// The key to type next.
     pub key: Key,
-    /// What the command does, for a built-in command; `None` for a host
-    /// command or a key that only continues.
+    /// What the command does, its title without its group, for a
+    /// described command; `None` for a host command or a key that only
+    /// continues.
     pub title: Option<&'static str>,
 }
 
@@ -132,11 +136,14 @@ pub(crate) struct KeyBindings {
     tables: HashMap<Mode, KeyTable>,
 }
 
-/// Command ids and the functions they run.
+/// Command ids, the functions they run, and the descriptions of those
+/// described.
 #[derive(Clone)]
 pub(crate) struct Registry {
     /// The function of each registered id.
     commands: HashMap<CommandId, CommandFn>,
+    /// The description of each described command, in the order registered.
+    described: Vec<&'static CommandInfo>,
 }
 
 /// A command waiting for the next key, typed as a character, to run with:
@@ -326,12 +333,6 @@ impl KeyBindings {
         &self.keymap
     }
 
-    /// What the built-in command `id` does, as the key table of `mode`
-    /// titles it.
-    pub(crate) fn title(&self, mode: Mode, id: &str) -> Option<&'static str> {
-        self.tables.get(&mode)?.title(id)
-    }
-
     /// Gives `id` the keys `specs` in `mode` in place of all it had there,
     /// its defaults and the keys the host bound; no specs unbinds it.
     /// Rejected, changing nothing, when a spec does not parse.
@@ -346,7 +347,7 @@ impl KeyBindings {
             binding.mode != mode || binding.id != id || binding.document.is_some()
         });
         match self.tables.get_mut(&mode) {
-            Some(table) if table.title(id.as_str()).is_some() => {
+            Some(table) if table.contains(id.as_str()) => {
                 table
                     .override_keys(id.as_str(), specs)
                     .map_err(table_error)?;
@@ -407,14 +408,30 @@ impl Registry {
     pub(crate) fn new() -> Self {
         let builtins = COMMANDS
             .iter()
-            .map(|(id, run)| (CommandId::from(*id), Arc::new(*run) as CommandFn));
-        let line_commands = PROMPT_LINE_COMMANDS.iter().map(|(id, command)| {
+            .map(|(info, run)| (info, Arc::new(*run) as CommandFn));
+        let line_commands = PROMPT_LINE_COMMANDS.iter().map(|(info, command)| {
             let command = *command;
             let run = move |cx: &mut CommandContext<'_>| prompt::run_line_command(cx, command);
-            (CommandId::from(*id), Arc::new(run) as CommandFn)
+            (info, Arc::new(run) as CommandFn)
         });
-        let commands = builtins.chain(line_commands).collect();
-        Self { commands }
+        let (commands, described) = builtins
+            .chain(line_commands)
+            .map(|(info, run)| ((CommandId::from(info.id), run), info))
+            .unzip();
+        Self {
+            commands,
+            described,
+        }
+    }
+
+    /// Every described command, in the order registered.
+    pub(crate) fn described(&self) -> &[&'static CommandInfo] {
+        &self.described
+    }
+
+    /// The description of the command `id`, when it has one.
+    pub(crate) fn info(&self, id: &str) -> Option<&'static CommandInfo> {
+        self.described.iter().copied().find(|info| info.id == id)
     }
 
     /// Every registered command id, in no order.
@@ -441,6 +458,18 @@ impl Registry {
             return Err(CommandError::DuplicateId(id.to_string()));
         }
         self.commands.insert(id, run);
+        Ok(())
+    }
+
+    /// Registers `run` under the id `info` describes, with `info`.
+    /// Rejected when the id is taken.
+    pub(crate) fn register_described(
+        &mut self,
+        info: &'static CommandInfo,
+        run: CommandFn,
+    ) -> Result<(), CommandError> {
+        self.register(CommandId::from(info.id), run)?;
+        self.described.push(info);
         Ok(())
     }
 }

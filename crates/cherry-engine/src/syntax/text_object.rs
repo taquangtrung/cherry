@@ -3,7 +3,7 @@
 //! Cherry's public command API and answered by the document's
 //! highlighter.
 
-use crate::{CommandContext, CommandError, Editor, Mode};
+use crate::{CommandContext, CommandError, CommandInfo, Editor, Mode};
 
 use super::highlighter::{CLASS_OBJECT, FUNCTION_OBJECT};
 
@@ -11,13 +11,33 @@ use super::highlighter::{CLASS_OBJECT, FUNCTION_OBJECT};
 // Constants
 // ========================================================================
 
-/// Each text object: its command id, its keys, the object, and whether it
-/// is the whole object.
-const TEXT_OBJECTS: &[(&str, &str, &str, bool)] = &[
-    ("syntax-around-class", "a c", CLASS_OBJECT, true),
-    ("syntax-around-function", "a f", FUNCTION_OBJECT, true),
-    ("syntax-inner-class", "i c", CLASS_OBJECT, false),
-    ("syntax-inner-function", "i f", FUNCTION_OBJECT, false),
+/// Each text object: its command, its keys, the object, and whether it is
+/// the whole object.
+const TEXT_OBJECTS: &[(CommandInfo, &str, &str, bool)] = &[
+    (
+        CommandInfo::new("around_class", "Text Object: Around Class").keys_only(),
+        "a c",
+        CLASS_OBJECT,
+        true,
+    ),
+    (
+        CommandInfo::new("around_function", "Text Object: Around Function").keys_only(),
+        "a f",
+        FUNCTION_OBJECT,
+        true,
+    ),
+    (
+        CommandInfo::new("inside_class", "Text Object: Inside Class").keys_only(),
+        "i c",
+        CLASS_OBJECT,
+        false,
+    ),
+    (
+        CommandInfo::new("inside_function", "Text Object: Inside Function").keys_only(),
+        "i f",
+        FUNCTION_OBJECT,
+        false,
+    ),
 ];
 
 /// The modes text objects are bound in.
@@ -33,9 +53,9 @@ const OBJECT_MODES: [Mode; 3] = [Mode::OperatorPending, Mode::Visual, Mode::Visu
 /// they select it. They ask the document's highlighter, so they find
 /// nothing (cancelling an operator) in a document with none, or in a
 /// language with no such structure. Fails when the command ids
-/// (`syntax-around-function`, ...) are taken, as when called twice.
+/// (`around_function`, ...) are taken, as when called twice.
 pub fn register_text_objects(editor: &mut Editor) -> Result<(), CommandError> {
-    for (id, keys, object, around) in TEXT_OBJECTS {
+    for (info, keys, object, around) in TEXT_OBJECTS {
         let (object, around) = (*object, *around);
         let run = move |cx: &mut CommandContext<'_>| {
             let count = cx.count_or_one();
@@ -46,9 +66,9 @@ pub fn register_text_objects(editor: &mut Editor) -> Result<(), CommandError> {
             });
             cx.act_on_text_object(found);
         };
-        editor.register_command(*id, run)?;
+        editor.register_described_command(info, run)?;
         for mode in OBJECT_MODES {
-            editor.bind(mode, &[keys], id)?;
+            editor.bind(mode, &[keys], info.id)?;
         }
     }
     Ok(())

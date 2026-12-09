@@ -397,12 +397,12 @@ mod tests {
     #[test]
     fn test_a_sequence_unbound_in_higher_layers_falls_through_to_a_lower_one() {
         let keymap = keymap(&[
-            (Layer::Normal, "x", "delete-char"),
+            (Layer::Normal, "x", "delete_char"),
             (Layer::Dired, "d", "flag-file"),
         ]);
         assert_eq!(
             type_keys(&keymap, &[Layer::Dired, Layer::Normal], "x"),
-            vec![matched("delete-char", "x")]
+            vec![matched("delete_char", "x")]
         );
     }
 
@@ -472,7 +472,7 @@ mod tests {
 
     #[test]
     fn test_a_user_binding_beats_the_default_whichever_is_bound_first() {
-        let mut keymap = keymap(&[(Layer::Normal, "x", "delete-char")]);
+        let mut keymap = keymap(&[(Layer::Normal, "x", "delete_char")]);
         keymap.bind_user(Layer::Normal, &keys("x"), "cut").unwrap();
         keymap
             .bind_user(Layer::Normal, &keys("C-s"), "search")
@@ -515,7 +515,7 @@ mod tests {
 
     #[test]
     fn test_two_user_bindings_on_one_sequence_in_one_layer_are_a_duplicate() {
-        let mut keymap = keymap(&[(Layer::Normal, "x", "delete-char")]);
+        let mut keymap = keymap(&[(Layer::Normal, "x", "delete_char")]);
         keymap.bind_user(Layer::Normal, &keys("x"), "cut").unwrap();
         keymap.bind_user(Layer::Normal, &keys("x"), "copy").unwrap();
         assert_eq!(

@@ -34,7 +34,7 @@
 //! [`trigger_characters`](CompletionProvider::trigger_characters) (`.`
 //! after a value): the providers' matches, then the words of the open
 //! documents. `C-n` and `<down>` highlight the next match, `C-p` and
-//! `<up>` the previous one, typing none of them: `accept-completion` types
+//! `<up>` the previous one, typing none of them: `accept_completion` types
 //! the one highlighted, `C-g` closes the menu, and any key but those that
 //! narrow the menu closes it with nothing typed.
 //!
@@ -50,7 +50,7 @@
 //! now between the anchor and the cursor and are longer, none of them
 //! typed; when none is left, the menu closes. Any other key closes the
 //! menu, keeping the match typed, and then does what it does (`<esc>`
-//! leaves Insert mode). `accept-completion`, which has no key of its own
+//! leaves Insert mode). `accept_completion`, which has no key of its own
 //! for a host to bind it where it likes (Tab and Enter while the menu is
 //! open, as VS Code's), types the match chosen, the first when none is,
 //! and closes the menu. With no menu open,
@@ -94,7 +94,7 @@ pub struct Completion {
     /// while the original text is back).
     selected: Option<usize>,
     /// Whether choosing a match types it, as in a menu `C-x` opened; the
-    /// automatic menu only highlights it, for `accept-completion` to type.
+    /// automatic menu only highlights it, for `accept_completion` to type.
     typing: bool,
 }
 
@@ -308,7 +308,7 @@ impl Completion {
         self.selected
     }
 
-    /// The index of the match `accept-completion` takes, for the host to
+    /// The index of the match `accept_completion` takes, for the host to
     /// highlight: the one chosen now, else the first; `None` for a menu
     /// with no match.
     pub fn highlighted(&self) -> Option<usize> {
@@ -439,7 +439,7 @@ pub(crate) fn cancel_completion(cx: &mut CommandContext<'_>) {
     cx.editor.view_mut(cx.view).set_snippet(None);
 }
 
-/// `accept-completion`: types the match highlighted in the open menu (the
+/// `accept_completion`: types the match highlighted in the open menu (the
 /// one chosen, else the first) and closes the menu; nothing with no menu
 /// open.
 pub(crate) fn accept_completion(cx: &mut CommandContext<'_>) {
@@ -1323,7 +1323,7 @@ mod tests {
         let view = harness.view;
         harness
             .editor
-            .run_command(view, "accept-completion", None)
+            .run_command(view, "accept_completion", None)
             .expect("a command");
         assert_eq!(harness.marked(), "lemon lever\nlen|", "the one highlighted");
         harness.keys("<esc> o s .");
@@ -1345,7 +1345,7 @@ mod tests {
             let view = harness.view;
             harness
                 .editor
-                .run_command(view, "accept-completion", None)
+                .run_command(view, "accept_completion", None)
                 .expect("a command");
         };
         harness.keys("i l e");

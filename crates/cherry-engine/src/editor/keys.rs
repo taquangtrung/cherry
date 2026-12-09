@@ -6,7 +6,7 @@ use std::mem;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::command::{CommandContext, CommandError, CommandId, KeyHint, KeyLayer};
+use crate::command::{CommandContext, CommandError, CommandId, CommandInfo, KeyHint, KeyLayer};
 use crate::completion;
 use crate::cursors;
 use crate::emacs;
@@ -102,10 +102,9 @@ impl Editor {
     }
 
     /// The built-in commands bound in `mode`, in the order help lists them,
-    /// each with its group, title, and the keys in force there: defaults,
-    /// as the user overrode them, with the keys a host bound added. For a
-    /// command palette or a key help page; host commands are the host's to
-    /// list, with [`Editor::keys_for`] for their keys.
+    /// each with the keys in force there: defaults, as the user overrode
+    /// them, with the keys a host bound added. For a key help page, with
+    /// [`Editor::command`] for each one's title.
     pub fn help_rows(&self, mode: Mode) -> Vec<HelpRow> {
         let layers = mode_layers(mode);
         let active = self.bindings.keymap().active(&layers);
@@ -151,11 +150,10 @@ impl Editor {
                 command: continuation.command.cloned(),
                 continues: continuation.continues,
                 key: continuation.key,
-                title: continuation.command.and_then(|id| {
-                    layers_of(state.mode())
-                        .iter()
-                        .find_map(|mode| self.bindings.title(*mode, id.as_str()))
-                }),
+                title: continuation
+                    .command
+                    .and_then(|id| self.commands.info(id.as_str()))
+                    .map(CommandInfo::name),
             })
             .collect()
     }
@@ -194,6 +192,30 @@ impl Editor {
         run: impl Fn(&mut CommandContext<'_>) + Send + Sync + 'static,
     ) -> Result<(), CommandError> {
         self.commands.register(id.into(), Arc::new(run))
+    }
+
+    /// Registers `run` as the command `info` describes, listed among
+    /// [`Editor::commands`] for a host's command palette. Rejected as
+    /// [`Editor::register_command`] is.
+    pub fn register_described_command(
+        &mut self,
+        info: &'static CommandInfo,
+        run: impl Fn(&mut CommandContext<'_>) + Send + Sync + 'static,
+    ) -> Result<(), CommandError> {
+        self.commands.register_described(info, Arc::new(run))
+    }
+
+    /// Every described command, built-in first, then each registered with
+    /// [`Editor::register_described_command`] in the order registered: what
+    /// a command palette lists, each with its id, title, and search words.
+    pub fn commands(&self) -> &[&'static CommandInfo] {
+        self.commands.described()
+    }
+
+    /// The description of the command `id`; `None` when no described
+    /// command has it.
+    pub fn command(&self, id: &str) -> Option<&'static CommandInfo> {
+        self.commands.info(id)
     }
 
     /// Registers `id` as a command the host runs itself, with its own state

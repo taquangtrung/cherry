@@ -92,7 +92,7 @@ impl Editor {
     /// Makes `offsets` the char offsets of the cursors of `view` besides its
     /// main one, in place of any it had: every key typed in the view then
     /// runs at each of them as at the main cursor (see [`View::cursors`](crate::View::cursors)
-    /// and the commands `add-cursor-next-match`, `add-cursor-below`, and
+    /// and the commands `add_cursor_at_next_match`, `add_cursor_below`, and
     /// their kin). Offsets are clamped to the text; the main cursor's and
     /// repeats are dropped, and an empty list leaves one cursor. Does
     /// nothing for a view the editor lacks.

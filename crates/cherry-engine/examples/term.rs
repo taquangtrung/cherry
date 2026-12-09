@@ -101,11 +101,11 @@ const EXTRA_CURSOR_BACKGROUND: Color = Color::AnsiValue(250);
 
 /// The keys this host binds to Cherry's commands for several cursors.
 const CURSOR_KEYS: &[(&str, &str)] = &[
-    ("M-j", "add-cursor-below"),
-    ("M-k", "add-cursor-above"),
-    ("M-n", "add-cursor-next-match"),
-    ("M-p", "remove-cursor-last"),
-    ("M-x", "skip-cursor-next-match"),
+    ("M-j", "add_cursor_below"),
+    ("M-k", "add_cursor_above"),
+    ("M-n", "add_cursor_at_next_match"),
+    ("M-p", "remove_last_cursor"),
+    ("M-x", "skip_to_next_match"),
 ];
 
 /// The background of selected text.

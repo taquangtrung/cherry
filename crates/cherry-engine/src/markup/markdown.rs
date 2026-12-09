@@ -2,20 +2,20 @@
 //! [`register_markdown_commands`] adds to an editor (with no keys; bind
 //! the ones wanted with [`Editor::bind`]):
 //!
-//! - `markdown-next-heading` and `markdown-previous-heading` move to the
+//! - `next_heading` and `prev_heading` move to the
 //!   start of the next or previous heading, a count at a time.
-//! - `markdown-promote` and `markdown-demote` take a `#` from or give one
+//! - `promote_heading` and `demote_heading` take a `#` from or give one
 //!   to the heading on the cursor's line, or take two blanks from or give
 //!   them to the indent of the list item there.
-//! - `markdown-toggle-task` ticks the task (`- [ ]`) on the cursor's line,
+//! - `toggle_markdown_task` ticks the task (`- [ ]`) on the cursor's line,
 //!   or unticks it.
-//! - `markdown-renumber` numbers the ordered list the cursor is in again,
+//! - `renumber_list` numbers the ordered list the cursor is in again,
 //!   from its first item's number, items nested deeper left as they are.
 //!
 //! Bold, italic, and code are the style commands of every markup
 //! ([`super::register_style_commands`]).
 
-use crate::{CommandContext, CommandError, Document, Edit, Editor, Position};
+use crate::{CommandContext, CommandError, CommandInfo, Document, Edit, Editor, Position};
 
 use super::outline::{Format, outline};
 
@@ -36,14 +36,33 @@ const TASK_DONE: &str = "[x] ";
 /// What a command runs.
 type Run = fn(&mut CommandContext<'_>);
 
-/// Each command: its id and what it runs.
-const COMMANDS: [(&str, Run); 6] = [
-    ("markdown-demote", demote),
-    ("markdown-next-heading", next_heading),
-    ("markdown-previous-heading", previous_heading),
-    ("markdown-promote", promote),
-    ("markdown-renumber", renumber),
-    ("markdown-toggle-task", toggle_task),
+/// Each command: its description and what it runs.
+const COMMANDS: &[(CommandInfo, Run)] = &[
+    (
+        CommandInfo::new("demote_heading", "Markdown: Demote Heading").languages(&["markdown"]),
+        demote,
+    ),
+    (
+        CommandInfo::new("next_heading", "Markdown: Next Heading").languages(&["markdown"]),
+        next_heading,
+    ),
+    (
+        CommandInfo::new("prev_heading", "Markdown: Previous Heading").languages(&["markdown"]),
+        previous_heading,
+    ),
+    (
+        CommandInfo::new("promote_heading", "Markdown: Promote Heading").languages(&["markdown"]),
+        promote,
+    ),
+    (
+        CommandInfo::new("renumber_list", "Markdown: Renumber List").languages(&["markdown"]),
+        renumber,
+    ),
+    (
+        CommandInfo::new("toggle_markdown_task", "Markdown: Toggle Task Box")
+            .languages(&["markdown"]),
+        toggle_task,
+    ),
 ];
 
 // ========================================================================
@@ -53,23 +72,23 @@ const COMMANDS: [(&str, Run); 6] = [
 /// Registers the Markdown commands the module docs list in `editor`, with
 /// no keys. Fails when one of their ids is taken, as when called twice.
 pub fn register_markdown_commands(editor: &mut Editor) -> Result<(), CommandError> {
-    for (id, run) in COMMANDS {
-        editor.register_command(id, run)?;
+    for (info, run) in COMMANDS {
+        editor.register_described_command(info, *run)?;
     }
     Ok(())
 }
 
-/// `markdown-next-heading`.
+/// `next_heading`.
 fn next_heading(cx: &mut CommandContext<'_>) {
     step_heading(cx, true);
 }
 
-/// `markdown-previous-heading`.
+/// `prev_heading`.
 fn previous_heading(cx: &mut CommandContext<'_>) {
     step_heading(cx, false);
 }
 
-/// `markdown-promote`: a heading one level up, or a list item one less
+/// `promote_heading`: a heading one level up, or a list item one less
 /// indented.
 fn promote(cx: &mut CommandContext<'_>) {
     edit_line(cx, |text| {
@@ -82,7 +101,7 @@ fn promote(cx: &mut CommandContext<'_>) {
     });
 }
 
-/// `markdown-demote`: a heading one level down, or a list item one more
+/// `demote_heading`: a heading one level down, or a list item one more
 /// indented.
 fn demote(cx: &mut CommandContext<'_>) {
     edit_line(cx, |text| {
@@ -94,7 +113,7 @@ fn demote(cx: &mut CommandContext<'_>) {
     });
 }
 
-/// `markdown-toggle-task`.
+/// `toggle_markdown_task`.
 fn toggle_task(cx: &mut CommandContext<'_>) {
     edit_line(cx, |text| {
         let (_, marker_end) = list_marker_at(text)?;
@@ -108,7 +127,7 @@ fn toggle_task(cx: &mut CommandContext<'_>) {
     });
 }
 
-/// `markdown-renumber`: the ordered list around the cursor's line numbered
+/// `renumber_list`: the ordered list around the cursor's line numbered
 /// again from its first item's number.
 fn renumber(cx: &mut CommandContext<'_>) {
     let Some((document, cursor)) = state(cx) else {
@@ -271,23 +290,19 @@ mod tests {
 
     #[test]
     fn test_promote_demote_and_tasks_change_the_cursors_line() {
-        assert_eq!(ran("## A", 3, "markdown-promote").0, "# A");
-        assert_eq!(
-            ran("# A", 0, "markdown-promote").0,
-            "# A",
-            "the top already"
-        );
-        assert_eq!(ran("- a", 2, "markdown-demote").0, "  - a");
-        assert_eq!(ran("  1. a", 2, "markdown-promote").0, "1. a");
-        assert_eq!(ran("- [ ] a", 6, "markdown-toggle-task").0, "- [x] a");
-        assert_eq!(ran("- [x] a", 6, "markdown-toggle-task").0, "- [ ] a");
+        assert_eq!(ran("## A", 3, "promote_heading").0, "# A");
+        assert_eq!(ran("# A", 0, "promote_heading").0, "# A", "the top already");
+        assert_eq!(ran("- a", 2, "demote_heading").0, "  - a");
+        assert_eq!(ran("  1. a", 2, "promote_heading").0, "1. a");
+        assert_eq!(ran("- [ ] a", 6, "toggle_markdown_task").0, "- [x] a");
+        assert_eq!(ran("- [x] a", 6, "toggle_markdown_task").0, "- [ ] a");
     }
 
     #[test]
     fn test_lists_renumber() {
         let list = "3. a\n7. b\n   - c\n1. d\ntext";
         assert_eq!(
-            ran(list, 0, "markdown-renumber").0,
+            ran(list, 0, "renumber_list").0,
             "3. a\n4. b\n   - c\n5. d\ntext"
         );
     }
@@ -295,8 +310,8 @@ mod tests {
     #[test]
     fn test_headings_are_stepped_through_a_count_at_a_time() {
         let text = "# a\nx\n## b\ny\n# c";
-        assert_eq!(ran(text, 0, "markdown-next-heading").1, 6);
-        assert_eq!(ran(text, 14, "markdown-previous-heading").1, 6);
+        assert_eq!(ran(text, 0, "next_heading").1, 6);
+        assert_eq!(ran(text, 14, "prev_heading").1, 6);
         let mut editor = Editor::new(EditorOptions::default());
         register_markdown_commands(&mut editor).unwrap();
         assert!(

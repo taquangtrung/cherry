@@ -222,7 +222,7 @@ mod tests {
         let mut harness = emacs("one |two");
         harness.keys("M-x");
         assert_eq!(harness.mode(), Mode::CommandLine);
-        harness.keys("kill-line <cr>");
+        harness.keys("kill_line <cr>");
         assert_eq!(harness.mode(), Mode::Insert);
         assert_eq!(harness.marked(), "one |");
         harness.keys("M-x no-such-command <cr>");
@@ -270,16 +270,16 @@ mod tests {
     #[test]
     fn test_tab_at_m_x_completes_the_command_name() {
         let mut harness = emacs("one |two");
-        harness.keys("M-x kill-li <tab>");
+        harness.keys("M-x kill_li <tab>");
         let typed = |harness: &Harness| {
             let view = harness.editor.view(harness.view).expect("open");
             view.prompt().map(|prompt| prompt.text())
         };
-        assert_eq!(typed(&harness).as_deref(), Some("kill-line"));
+        assert_eq!(typed(&harness).as_deref(), Some("kill_line"));
         harness.keys("<cr> M-x kill <tab>");
         assert_eq!(
             typed(&harness).as_deref(),
-            Some("kill-"),
+            Some("kill_"),
             "the shared start"
         );
         let requests = harness.requests();

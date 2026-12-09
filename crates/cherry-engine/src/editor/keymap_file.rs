@@ -16,7 +16,7 @@
 //!
 //! [[keys]]
 //! mode = "insert"
-//! command = "kill-line"
+//! command = "kill_line"
 //! keys = []
 //! replace = true
 //! ```
@@ -48,7 +48,7 @@ pub struct KeymapFile {
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub struct KeymapEntry {
     /// The id of the command the keys run: a built-in one (`save`,
-    /// `kill-line`) or one the host registered.
+    /// `kill_line`) or one the host registered.
     pub command: String,
     /// The key sequences, in Cherry's key notation.
     #[cfg_attr(feature = "serde", serde(default))]
@@ -112,10 +112,10 @@ mod tests {
         let mut harness = Harness::new("|one two");
         let keymap = KeymapFile {
             keys: vec![
-                entry(Mode::Normal, "word-forward", &["<f2>"], false),
+                entry(Mode::Normal, "next_word_start", &["<f2>"], false),
                 entry(Mode::Normal, "no-such-command", &["<f3>"], false),
-                entry(Mode::Normal, "delete-char", &[], true),
-                entry(Mode::Normal, "word-forward", &["<<bad"], false),
+                entry(Mode::Normal, "delete_char", &[], true),
+                entry(Mode::Normal, "next_word_start", &["<<bad"], false),
             ],
         };
         let rejected = harness.editor.apply_keymap(&keymap);
@@ -129,8 +129,8 @@ mod tests {
     #[test]
     fn test_a_keymap_reads_from_json() {
         let json = r#"{"keys": [
-            {"mode": "normal", "command": "word-forward", "keys": ["<f2>"]},
-            {"mode": "visual-line", "command": "exit-visual", "keys": ["q"]}
+            {"mode": "normal", "command": "next_word_start", "keys": ["<f2>"]},
+            {"mode": "visual-line", "command": "exit_visual", "keys": ["q"]}
         ]}"#;
         let keymap: KeymapFile = serde_json::from_str(json).expect("parses");
         assert_eq!(keymap.keys[1].mode, Mode::VisualLine);

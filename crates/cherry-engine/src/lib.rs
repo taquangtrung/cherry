@@ -202,7 +202,7 @@ mod visual;
 mod wrap;
 
 pub use change::{DocumentChange, TextChange};
-pub use command::{CommandContext, CommandError, CommandId, KeyHint};
+pub use command::{CommandContext, CommandError, CommandId, CommandInfo, KeyHint};
 pub use comment::{block_comment_tokens_for_extension, comment_token_for_extension};
 pub use completion::{
     Completion, CompletionAnswer, CompletionItem, CompletionKind, CompletionProvider,

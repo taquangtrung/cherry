@@ -2,16 +2,16 @@
 //! the thing, as commands [`register_style_commands`] adds to an editor
 //! (with no keys; bind the ones wanted with [`Editor::bind`]):
 //!
-//! - `toggle-bold`, `toggle-italic`, `toggle-code`, `toggle-math`, and
-//!   `toggle-strikethrough` wrap the selection, or the word under the
+//! - `toggle_bold`, `toggle_italic`, `toggle_code`, `toggle_math`, and
+//!   `toggle_strikethrough` wrap the selection, or the word under the
 //!   cursor, in the document's markup for it (`**` in Markdown,
 //!   `\textbf{…}` in LaTeX), or unwrap the span the cursor is in. With
 //!   neither, they type an empty pair and leave the cursor in it.
-//! - `latex-toggle-emphasis`, `latex-toggle-sans-serif`, and
-//!   `latex-toggle-small-caps` do the same with the styles only LaTeX has.
-//! - `insert-link` makes the selection, or the word under the cursor, a
+//! - `toggle_latex_emph`, `toggle_latex_sans`, and
+//!   `toggle_latex_small_caps` do the same with the styles only LaTeX has.
+//! - `insert_link` makes the selection, or the word under the cursor, a
 //!   link, and leaves the cursor in Insert mode where its address goes.
-//! - `word-count` says how many words the selection, or the document,
+//! - `word_count` says how many words the selection, or the document,
 //!   holds: its prose, without the markup's commands, tags, code, and math.
 //!
 //! The markup is the document's by its name's extension
@@ -21,33 +21,68 @@
 use std::ops::Range;
 
 use crate::{
-    CommandContext, CommandError, Document, Edit, Editor, HostRequest, Mode, NoticeLevel,
-    NoticeRequest, Position,
+    CommandContext, CommandError, CommandInfo, Document, Edit, Editor, HostRequest, Mode,
+    NoticeLevel, NoticeRequest, Position,
 };
 
 // ========================================================================
 // Constants
 // ========================================================================
 
+/// The languages a style command works in, by the names hosts give them.
+const MARKUP_LANGUAGES: &[&str] = &["html", "latex", "markdown", "org", "typst"];
+
 /// What a command runs.
 type Run = fn(&mut CommandContext<'_>);
 
-/// Each command: its id and what it runs.
-const COMMANDS: [(&str, Run); 10] = [
-    ("insert-link", insert_link),
-    ("latex-toggle-emphasis", toggle_emphasis),
-    ("latex-toggle-sans-serif", toggle_sans_serif),
-    ("latex-toggle-small-caps", toggle_small_caps),
-    ("toggle-bold", toggle_bold),
-    ("toggle-code", toggle_code),
-    ("toggle-italic", toggle_italic),
-    ("toggle-math", toggle_math),
-    ("toggle-strikethrough", toggle_strikethrough),
-    ("word-count", word_count),
+/// Each command: its description and what it runs.
+const COMMANDS: &[(CommandInfo, Run)] = &[
+    (
+        CommandInfo::new("insert_link", "Markup: Insert Link").languages(MARKUP_LANGUAGES),
+        insert_link,
+    ),
+    (
+        CommandInfo::new("toggle_latex_emph", "LaTeX: Toggle Emphasis").languages(&["latex"]),
+        toggle_emphasis,
+    ),
+    (
+        CommandInfo::new("toggle_latex_sans", "LaTeX: Toggle Sans Serif").languages(&["latex"]),
+        toggle_sans_serif,
+    ),
+    (
+        CommandInfo::new("toggle_latex_small_caps", "LaTeX: Toggle Small Caps")
+            .languages(&["latex"]),
+        toggle_small_caps,
+    ),
+    (
+        CommandInfo::new("toggle_bold", "Markup: Toggle Bold").languages(MARKUP_LANGUAGES),
+        toggle_bold,
+    ),
+    (
+        CommandInfo::new("toggle_code", "Markup: Toggle Code").languages(MARKUP_LANGUAGES),
+        toggle_code,
+    ),
+    (
+        CommandInfo::new("toggle_italic", "Markup: Toggle Italic").languages(MARKUP_LANGUAGES),
+        toggle_italic,
+    ),
+    (
+        CommandInfo::new("toggle_math", "Markup: Toggle Math").languages(MARKUP_LANGUAGES),
+        toggle_math,
+    ),
+    (
+        CommandInfo::new("toggle_strikethrough", "Markup: Toggle Strikethrough")
+            .languages(MARKUP_LANGUAGES),
+        toggle_strikethrough,
+    ),
+    (
+        CommandInfo::new("word_count", "File: Word Count"),
+        word_count,
+    ),
 ];
 
 /// The command that enters Insert mode, for a link's address.
-const ENTER_INSERT: &str = "enter-insert";
+const ENTER_INSERT: &str = "insert_before_cursor";
 
 /// The LaTeX commands whose braced argument is a name, never prose: an
 /// environment, a label, a key, a file.
@@ -229,48 +264,48 @@ impl InlineStyle {
 /// Registers the commands the module docs list in `editor`, with no keys.
 /// Fails when one of their ids is taken, as when called twice.
 pub fn register_style_commands(editor: &mut Editor) -> Result<(), CommandError> {
-    for (id, run) in COMMANDS {
-        editor.register_command(id, run)?;
+    for (info, run) in COMMANDS {
+        editor.register_described_command(info, *run)?;
     }
     Ok(())
 }
 
-/// `toggle-bold`.
+/// `toggle_bold`.
 fn toggle_bold(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::Bold);
 }
 
-/// `toggle-code`.
+/// `toggle_code`.
 fn toggle_code(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::Code);
 }
 
-/// `toggle-italic`.
+/// `toggle_italic`.
 fn toggle_italic(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::Italic);
 }
 
-/// `toggle-math`.
+/// `toggle_math`.
 fn toggle_math(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::Math);
 }
 
-/// `toggle-strikethrough`.
+/// `toggle_strikethrough`.
 fn toggle_strikethrough(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::Strikethrough);
 }
 
-/// `latex-toggle-emphasis`.
+/// `toggle_latex_emph`.
 fn toggle_emphasis(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::Emphasis);
 }
 
-/// `latex-toggle-sans-serif`.
+/// `toggle_latex_sans`.
 fn toggle_sans_serif(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::SansSerif);
 }
 
-/// `latex-toggle-small-caps`.
+/// `toggle_latex_small_caps`.
 fn toggle_small_caps(cx: &mut CommandContext<'_>) {
     toggle(cx, InlineStyle::SmallCaps);
 }
@@ -324,7 +359,7 @@ fn toggle(cx: &mut CommandContext<'_>, style: InlineStyle) {
     cx.editor.select(cx.view, cursor..cursor);
 }
 
-/// `insert-link`.
+/// `insert_link`.
 fn insert_link(cx: &mut CommandContext<'_>) {
     let Some(markup) = markup_of(cx) else {
         return notice(
@@ -346,7 +381,7 @@ fn insert_link(cx: &mut CommandContext<'_>) {
     insert_snippet(cx, &markup.link_snippet(&text));
 }
 
-/// `word-count`: the words of the selection, or of the whole document.
+/// `word_count`: the words of the selection, or of the whole document.
 fn word_count(cx: &mut CommandContext<'_>) {
     let Some((document, _)) = state(cx) else {
         return;
@@ -757,38 +792,38 @@ mod tests {
 
     #[test]
     fn test_one_command_writes_each_markups_own_bold() {
-        assert_eq!(text("a.md", "a word b", 3, "toggle-bold"), "a **word** b");
+        assert_eq!(text("a.md", "a word b", 3, "toggle_bold"), "a **word** b");
         assert_eq!(
-            text("a.tex", "a word b", 3, "toggle-bold"),
+            text("a.tex", "a word b", 3, "toggle_bold"),
             "a \\textbf{word} b"
         );
-        assert_eq!(text("a.typ", "a word b", 3, "toggle-bold"), "a *word* b");
-        assert_eq!(text("a.org", "a word b", 3, "toggle-italic"), "a /word/ b");
+        assert_eq!(text("a.typ", "a word b", 3, "toggle_bold"), "a *word* b");
+        assert_eq!(text("a.org", "a word b", 3, "toggle_italic"), "a /word/ b");
         assert_eq!(
-            text("a.html", "a word b", 3, "toggle-code"),
+            text("a.html", "a word b", 3, "toggle_code"),
             "a <code>word</code> b"
         );
         assert_eq!(
-            text("a.typ", "a word", 3, "toggle-strikethrough"),
+            text("a.typ", "a word", 3, "toggle_strikethrough"),
             "a #strike[word]"
         );
     }
 
     #[test]
     fn test_the_span_the_cursor_is_in_unwraps_from_anywhere_in_it() {
-        assert_eq!(text("a.md", "a **word** b", 5, "toggle-bold"), "a word b");
+        assert_eq!(text("a.md", "a **word** b", 5, "toggle_bold"), "a word b");
         assert_eq!(
-            text("a.md", "a **word** b", 2, "toggle-bold"),
+            text("a.md", "a **word** b", 2, "toggle_bold"),
             "a word b",
             "on its marker"
         );
         assert_eq!(
-            text("a.tex", "a \\textbf{x {y} z} b", 4, "toggle-bold"),
+            text("a.tex", "a \\textbf{x {y} z} b", 4, "toggle_bold"),
             "a x {y} z b",
             "on the command's name, its braces matched"
         );
         assert_eq!(
-            text("a.md", "**one** two **three**", 9, "toggle-bold"),
+            text("a.md", "**one** two **three**", 9, "toggle_bold"),
             "**one** **two** **three**",
             "between two spans, the word wraps"
         );
@@ -796,46 +831,46 @@ mod tests {
 
     #[test]
     fn test_a_selection_wraps_whole_and_unwraps_at_its_ends() {
-        let (shown, cursor, _) = ran("a.md", "one two three", 4..7, "toggle-italic");
+        let (shown, cursor, _) = ran("a.md", "one two three", 4..7, "toggle_italic");
         assert_eq!((shown.as_str(), cursor), ("one _two_ three", 5));
         assert_eq!(
-            ran("a.md", "one _two_ three", 4..9, "toggle-italic").0,
+            ran("a.md", "one _two_ three", 4..9, "toggle_italic").0,
             "one two three"
         );
     }
 
     #[test]
     fn test_a_style_the_markup_lacks_says_so_and_changes_nothing() {
-        let (shown, _, notice) = ran("a.tex", "a word", 3..3, "toggle-strikethrough");
+        let (shown, _, notice) = ran("a.tex", "a word", 3..3, "toggle_strikethrough");
         assert_eq!(shown, "a word");
         assert_eq!(
             notice.as_deref(),
             Some("No strikethrough in this file's markup")
         );
-        let (shown, _, notice) = ran("a.rs", "a word", 3..3, "toggle-bold");
+        let (shown, _, notice) = ran("a.rs", "a word", 3..3, "toggle_bold");
         assert_eq!(
             (shown.as_str(), notice.is_some()),
             ("a word", true),
             "no markup"
         );
         assert_eq!(
-            text("a.tex", "a word", 3, "latex-toggle-small-caps"),
+            text("a.tex", "a word", 3, "toggle_latex_small_caps"),
             "a \\textsc{word}"
         );
     }
 
     #[test]
     fn test_with_no_word_an_empty_pair_is_typed_around_the_cursor() {
-        let (shown, cursor, _) = ran("a.tex", "a  b", 2..2, "toggle-math");
+        let (shown, cursor, _) = ran("a.tex", "a  b", 2..2, "toggle_math");
         assert_eq!((shown.as_str(), cursor), ("a $$ b", 3));
     }
 
     #[test]
     fn test_a_link_takes_the_word_and_waits_for_its_address() {
-        let (shown, cursor, _) = ran("a.md", "see docs here", 5..5, "insert-link");
+        let (shown, cursor, _) = ran("a.md", "see docs here", 5..5, "insert_link");
         assert_eq!((shown.as_str(), cursor), ("see [docs]() here", 11));
         assert_eq!(
-            text("a.tex", "see docs", 5, "insert-link"),
+            text("a.tex", "see docs", 5, "insert_link"),
             "see \\href{}{docs}"
         );
     }
@@ -844,23 +879,23 @@ mod tests {
     fn test_words_are_counted_in_the_prose_without_the_markup() {
         let latex = "\\section{Two words} % a comment\nSee \\ref{fig:x} and $x + y$ here.";
         assert_eq!(
-            ran("a.tex", latex, 0..0, "word-count").2.as_deref(),
+            ran("a.tex", latex, 0..0, "word_count").2.as_deref(),
             Some("5 words")
         );
         let markdown = "# Title\nA [link](http://example.com) and `code`.\n```\nfenced code\n```";
         assert_eq!(
-            ran("a.md", markdown, 0..0, "word-count").2.as_deref(),
+            ran("a.md", markdown, 0..0, "word_count").2.as_deref(),
             Some("4 words")
         );
         assert_eq!(
-            ran("a.txt", "it's well-known", 0..0, "word-count")
+            ran("a.txt", "it's well-known", 0..0, "word_count")
                 .2
                 .as_deref(),
             Some("2 words"),
             "any file, an apostrophe and a hyphen inside a word"
         );
         assert_eq!(
-            ran("a.txt", "one two three", 4..7, "word-count")
+            ran("a.txt", "one two three", 4..7, "word_count")
                 .2
                 .as_deref(),
             Some("1 word in the selection")

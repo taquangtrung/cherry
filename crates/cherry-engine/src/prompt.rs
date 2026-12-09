@@ -23,7 +23,7 @@ use std::ops::Range;
 
 use regex::Regex;
 
-use super::command::{CommandContext, await_char};
+use super::command::{CommandContext, CommandInfo, await_char};
 use super::document::Document;
 use super::editor::{Editor, ViewId};
 use super::emacs;
@@ -51,25 +51,86 @@ const LINE_BREAK_STAND_IN: char = ' ';
 /// view's cursor.
 const WORD_UNDER_CURSOR: char = '\u{17}';
 
-/// The prompt commands that are plain line editing, by id.
-pub(crate) const PROMPT_LINE_COMMANDS: &[(&str, LineCommand)] = &[
-    ("prompt-backward-char", LineCommand::BackwardChar),
-    ("prompt-backward-kill-word", LineCommand::BackwardKillWord),
-    ("prompt-backward-word", LineCommand::BackwardWord),
-    ("prompt-capitalize-word", LineCommand::CapitalizeWord),
-    ("prompt-delete-forward", LineCommand::DeleteChar),
-    ("prompt-downcase-word", LineCommand::DowncaseWord),
-    ("prompt-forward-char", LineCommand::ForwardChar),
-    ("prompt-forward-word", LineCommand::ForwardWord),
-    ("prompt-kill-line", LineCommand::KillLine),
-    ("prompt-kill-to-line-start", LineCommand::KillToLineStart),
-    ("prompt-kill-word", LineCommand::KillWord),
-    ("prompt-line-end", LineCommand::LineEnd),
-    ("prompt-line-start", LineCommand::LineStart),
-    ("prompt-transpose-chars", LineCommand::TransposeChars),
-    ("prompt-transpose-words", LineCommand::TransposeWords),
-    ("prompt-unix-word-rubout", LineCommand::UnixWordRubout),
-    ("prompt-upcase-word", LineCommand::UpcaseWord),
+/// The prompt commands that are plain line editing, each with its description.
+pub(crate) const PROMPT_LINE_COMMANDS: &[(CommandInfo, LineCommand)] = &[
+    (
+        CommandInfo::new("prompt_back_char", "Prompt: Back One Character").keys_only(),
+        LineCommand::BackwardChar,
+    ),
+    (
+        CommandInfo::new("prompt_kill_prev_word", "Prompt: Kill Previous Word").keys_only(),
+        LineCommand::BackwardKillWord,
+    ),
+    (
+        CommandInfo::new("prompt_back_to_word_start", "Prompt: Back to Word Start").keys_only(),
+        LineCommand::BackwardWord,
+    ),
+    (
+        CommandInfo::new("prompt_capitalize_word", "Prompt: Capitalize Word").keys_only(),
+        LineCommand::CapitalizeWord,
+    ),
+    (
+        CommandInfo::new("prompt_delete_right", "Prompt: Delete Right").keys_only(),
+        LineCommand::DeleteChar,
+    ),
+    (
+        CommandInfo::new("prompt_lowercase_word", "Prompt: Lowercase Word")
+            .keys_only()
+            .keywords(&["downcase"]),
+        LineCommand::DowncaseWord,
+    ),
+    (
+        CommandInfo::new("prompt_forward_char", "Prompt: Forward One Character").keys_only(),
+        LineCommand::ForwardChar,
+    ),
+    (
+        CommandInfo::new("prompt_forward_to_word_end", "Prompt: Forward to Word End").keys_only(),
+        LineCommand::ForwardWord,
+    ),
+    (
+        CommandInfo::new("prompt_kill_line", "Prompt: Kill Line").keys_only(),
+        LineCommand::KillLine,
+    ),
+    (
+        CommandInfo::new("prompt_kill_to_line_start", "Prompt: Kill to Line Start").keys_only(),
+        LineCommand::KillToLineStart,
+    ),
+    (
+        CommandInfo::new("prompt_kill_word", "Prompt: Kill Word").keys_only(),
+        LineCommand::KillWord,
+    ),
+    (
+        CommandInfo::new("prompt_line_end", "Prompt: Line End").keys_only(),
+        LineCommand::LineEnd,
+    ),
+    (
+        CommandInfo::new("prompt_line_start", "Prompt: Line Start").keys_only(),
+        LineCommand::LineStart,
+    ),
+    (
+        CommandInfo::new("prompt_swap_chars", "Prompt: Swap Characters")
+            .keys_only()
+            .keywords(&["transpose"]),
+        LineCommand::TransposeChars,
+    ),
+    (
+        CommandInfo::new("prompt_swap_words", "Prompt: Swap Words")
+            .keys_only()
+            .keywords(&["transpose"]),
+        LineCommand::TransposeWords,
+    ),
+    (
+        CommandInfo::new("prompt_kill_back_to_blank", "Prompt: Kill Back to Blank")
+            .keys_only()
+            .keywords(&["rubout"]),
+        LineCommand::UnixWordRubout,
+    ),
+    (
+        CommandInfo::new("prompt_uppercase_word", "Prompt: Uppercase Word")
+            .keys_only()
+            .keywords(&["upcase"]),
+        LineCommand::UpcaseWord,
+    ),
 ];
 
 // ========================================================================

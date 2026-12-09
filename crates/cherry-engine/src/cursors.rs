@@ -29,16 +29,16 @@
 //! The commands that add cursors have no default keys; a host binds them
 //! with [`Editor::bind`](crate::Editor::bind):
 //!
-//! - `add-cursor-next-match` adds a cursor at the next occurrence of the
+//! - `add_cursor_at_next_match` adds a cursor at the next occurrence of the
 //!   word under the main cursor, as far into it as the main cursor is,
 //!   after the cursor added last; from a visual selection on one line, at
 //!   the next occurrence of the selected text, ending the selection.
-//! - `add-cursor-every-match` adds one at every occurrence.
-//! - `skip-cursor-next-match` moves the cursor added last on to the next
+//! - `add_cursor_at_every_match` adds one at every occurrence.
+//! - `skip_to_next_match` moves the cursor added last on to the next
 //!   occurrence after it.
-//! - `add-cursor-below` and `add-cursor-above` add one in the main
+//! - `add_cursor_below` and `add_cursor_above` add one in the main
 //!   cursor's column on the next line out.
-//! - `remove-cursor-last` drops the cursor added last, and `keep-main-cursor`
+//! - `remove_last_cursor` drops the cursor added last, and `keep_main_cursor`
 //!   every extra one.
 //!
 //! `C-;` changes every occurrence at once, as Emacs's iedit: a cursor at
@@ -259,17 +259,17 @@ fn with_unnamed(
     unnamed
 }
 
-/// `add-cursor-above`: a cursor on the line above the topmost cursor.
+/// `add_cursor_above`: a cursor on the line above the topmost cursor.
 pub(crate) fn add_above(cx: &mut CommandContext<'_>) {
     add_on_next_line(cx, false);
 }
 
-/// `add-cursor-below`: a cursor on the line below the lowest cursor.
+/// `add_cursor_below`: a cursor on the line below the lowest cursor.
 pub(crate) fn add_below(cx: &mut CommandContext<'_>) {
     add_on_next_line(cx, true);
 }
 
-/// `add-cursor-every-match`: a cursor at every occurrence.
+/// `add_cursor_at_every_match`: a cursor at every occurrence.
 pub(crate) fn add_every_match(cx: &mut CommandContext<'_>) {
     let Some(needle) = needle_of(cx) else {
         return cx.editor.error(NO_WORD.to_string());
@@ -310,7 +310,7 @@ pub(crate) fn end_occurrence_change(editor: &mut Editor, view: ViewId) {
     }
 }
 
-/// `add-cursor-next-match`: a cursor at the next occurrence after the
+/// `add_cursor_at_next_match`: a cursor at the next occurrence after the
 /// cursor added last.
 pub(crate) fn add_next_match(cx: &mut CommandContext<'_>) {
     let Some(needle) = needle_of(cx) else {
@@ -334,12 +334,12 @@ pub(crate) fn add_next_match(cx: &mut CommandContext<'_>) {
     state.extra_cursors_mut().needle = Some(needle);
 }
 
-/// `keep-main-cursor`: drops every extra cursor.
+/// `keep_main_cursor`: drops every extra cursor.
 pub(crate) fn keep_main(cx: &mut CommandContext<'_>) {
     cx.editor.view_mut(cx.view).extra_cursors_mut().clear();
 }
 
-/// `remove-cursor-last`: drops the cursor added last.
+/// `remove_last_cursor`: drops the cursor added last.
 pub(crate) fn remove_last(cx: &mut CommandContext<'_>) {
     let state = cx.editor.view_mut(cx.view);
     let mut offsets = state.extra_cursors().offsets().to_vec();
@@ -348,7 +348,7 @@ pub(crate) fn remove_last(cx: &mut CommandContext<'_>) {
     state.extra_cursors_mut().set(offsets, cursor);
 }
 
-/// `skip-cursor-next-match`: moves the cursor added last on to the next
+/// `skip_to_next_match`: moves the cursor added last on to the next
 /// occurrence after it.
 pub(crate) fn skip_next_match(cx: &mut CommandContext<'_>) {
     let state = cx.editor.view_ref(cx.view);
@@ -562,7 +562,7 @@ mod tests {
     #[test]
     fn test_each_cursor_puts_back_what_it_yanked_itself() {
         let mut harness = Harness::new("|ab cd\nef gh");
-        run(&mut harness, "add-cursor-below");
+        run(&mut harness, "add_cursor_below");
         harness.keys("y i w w P");
         let document = harness.editor.document_of(harness.view);
         assert_eq!(
@@ -670,19 +670,19 @@ mod tests {
     #[test]
     fn test_cursors_are_added_at_the_next_occurrences_of_the_word_and_skipped_on() {
         let mut harness = Harness::new("f|oo bar foo foobar foo");
-        run(&mut harness, "add-cursor-next-match");
+        run(&mut harness, "add_cursor_at_next_match");
         assert_eq!(extra(&harness), [9], "as far into it as the main cursor");
-        run(&mut harness, "add-cursor-next-match");
+        run(&mut harness, "add_cursor_at_next_match");
         assert_eq!(extra(&harness), [9, 20], "foobar is not the word");
-        run(&mut harness, "add-cursor-next-match");
+        run(&mut harness, "add_cursor_at_next_match");
         let notices = harness.requests();
         assert_eq!(extra(&harness), [9, 20]);
         assert_eq!(notices.len(), 1, "every occurrence has a cursor");
-        run(&mut harness, "remove-cursor-last");
-        run(&mut harness, "skip-cursor-next-match");
+        run(&mut harness, "remove_last_cursor");
+        run(&mut harness, "skip_to_next_match");
         assert_eq!(extra(&harness), [20], "the last moved on");
-        run(&mut harness, "keep-main-cursor");
-        run(&mut harness, "add-cursor-every-match");
+        run(&mut harness, "keep_main_cursor");
+        run(&mut harness, "add_cursor_at_every_match");
         assert_eq!(extra(&harness), [9, 20]);
         harness.keys("c i w x <esc>");
         assert_eq!(text(&harness), "x bar x foobar x");
@@ -692,7 +692,7 @@ mod tests {
     fn test_a_selection_on_one_line_adds_cursors_at_its_text_anywhere() {
         let mut harness = Harness::new("|a.b xa.b a.b");
         harness.keys("v l l");
-        run(&mut harness, "add-cursor-next-match");
+        run(&mut harness, "add_cursor_at_next_match");
         assert_eq!(harness.marked(), "|a.b xa.b a.b", "the selection ends");
         assert_eq!(extra(&harness), [5]);
     }
@@ -700,12 +700,12 @@ mod tests {
     #[test]
     fn test_cursors_are_added_in_the_column_on_the_lines_out() {
         let mut harness = Harness::new("ab|c\nde\nfghi");
-        run(&mut harness, "add-cursor-below");
+        run(&mut harness, "add_cursor_below");
         assert_eq!(extra(&harness), [5], "kept on the last char of de");
-        run(&mut harness, "add-cursor-below");
-        run(&mut harness, "add-cursor-below");
+        run(&mut harness, "add_cursor_below");
+        run(&mut harness, "add_cursor_below");
         assert_eq!(extra(&harness), [5, 9], "no line below the last");
-        run(&mut harness, "add-cursor-above");
+        run(&mut harness, "add_cursor_above");
         assert_eq!(extra(&harness), [5, 9], "no line above the first");
     }
 }

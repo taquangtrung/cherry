@@ -1,8 +1,7 @@
-//! Key tables: each binding written once, with the id it dispatches to, the
-//! title and group help shows it under, and its default keys. The same table
-//! fills a [`Keymap`] layer for dispatch, lists the help rows, and takes the
-//! user's overrides, so what a key does and what the help says it does
-//! cannot disagree.
+//! Key tables: each binding written once, with the id it dispatches to and
+//! its default keys. The same table fills a [`Keymap`] layer for dispatch,
+//! lists the help rows, and takes the user's overrides, so what a key does
+//! and what the help says it does cannot disagree.
 //!
 //! An override gives an id new keys in place of all its defaults; no keys
 //! unbinds it. Overridden keys are bound as user bindings, so one that takes
@@ -31,30 +30,22 @@ use super::trie::BindError;
 /// table.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Binding {
-    /// The heading help lists the binding under: `Files`.
-    pub group: &'static str,
     /// The name the binding dispatches to and the user overrides it by,
     /// unique within its table: `save`.
     pub id: &'static str,
     /// Every key sequence that runs it by default, in the key notation
     /// (`C-x C-s`, `<f2>`), in the order help lists them.
     pub keys: &'static [&'static str],
-    /// What it does, as help shows it: `Save the file`.
-    pub title: &'static str,
 }
 
 /// One row of help: a binding and the keys in force for it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HelpRow {
-    /// The heading the row is listed under.
-    pub group: &'static str,
     /// The id the row's keys dispatch to.
     pub id: &'static str,
     /// The key sequences in force: the user's where they overrode the id,
     /// else the defaults. Empty when the user unbound it.
     pub keys: Vec<Vec<Key>>,
-    /// What the binding does.
-    pub title: &'static str,
 }
 
 /// A spec that does not parse, and the binding it was written for.
@@ -128,9 +119,8 @@ impl KeyTable {
         })
     }
 
-    /// A table of `layers` of bindings, with no overrides: an id bound in
-    /// an earlier layer keeps its title and group, and a later layer adds
-    /// keys to it. Rejected when a default spec does not parse or an id is
+    /// A table of `layers` of bindings, with no overrides: a later layer
+    /// adds keys to an id an earlier one binds. Rejected when a default spec does not parse or an id is
     /// repeated within one layer.
     pub(crate) fn layered(layers: &[&'static [Binding]]) -> Result<Self, TableError> {
         let mut entries: Vec<Entry> = Vec::new();
@@ -189,10 +179,8 @@ impl KeyTable {
         self.entries
             .iter()
             .map(|entry| HelpRow {
-                group: entry.binding.group,
                 id: entry.binding.id,
                 keys: self.keys_in_force(entry).to_vec(),
-                title: entry.binding.title,
             })
             .collect()
     }
@@ -209,11 +197,9 @@ impl KeyTable {
         Ok(())
     }
 
-    /// The title of the binding with `id`, for showing a dispatched id, a
-    /// key hint [`Continuation`](crate::keys::Continuation), or a describe-key
-    /// answer by name.
-    pub fn title(&self, id: &str) -> Option<&'static str> {
-        self.entry(id).map(|entry| entry.binding.title)
+    /// Whether a binding of the table has `id`.
+    pub fn contains(&self, id: &str) -> bool {
+        self.entry(id).is_some()
     }
 
     /// The entry of the binding with `id`.
@@ -266,22 +252,16 @@ mod tests {
 
     const BINDINGS: &[Binding] = &[
         Binding {
-            group: "Files",
             id: "save",
             keys: &["C-x C-s", "C-s"],
-            title: "Save the file",
         },
         Binding {
-            group: "Files",
             id: "open",
             keys: &["C-x C-f"],
-            title: "Open a file",
         },
         Binding {
-            group: "Editing",
             id: "undo",
             keys: &["C-/", "C-_"],
-            title: "Undo",
         },
     ];
 
@@ -329,21 +309,13 @@ mod tests {
         let mut table = table();
         table.override_keys("open", &["C-o"]).unwrap();
         let rows = table.help_rows();
-        let summary: Vec<_> = rows
-            .iter()
-            .map(|row| (row.group, row.id, row.title, row.keys.clone()))
-            .collect();
+        let summary: Vec<_> = rows.iter().map(|row| (row.id, row.keys.clone())).collect();
         assert_eq!(
             summary,
             vec![
-                (
-                    "Files",
-                    "save",
-                    "Save the file",
-                    vec![keys("C-x C-s"), keys("C-s")]
-                ),
-                ("Files", "open", "Open a file", vec![keys("C-o")]),
-                ("Editing", "undo", "Undo", vec![keys("C-/"), keys("C-_")]),
+                ("save", vec![keys("C-x C-s"), keys("C-s")]),
+                ("open", vec![keys("C-o")]),
+                ("undo", vec![keys("C-/"), keys("C-_")]),
             ]
         );
     }
@@ -415,10 +387,8 @@ mod tests {
     #[test]
     fn test_a_table_with_a_misspelled_default_spec_is_rejected() {
         const BAD: &[Binding] = &[Binding {
-            group: "Files",
             id: "save",
             keys: &["C-s", "C-x  C-ss"],
-            title: "Save the file",
         }];
         assert_eq!(
             KeyTable::new(BAD).err(),
@@ -434,16 +404,12 @@ mod tests {
     fn test_a_table_with_a_repeated_id_is_rejected() {
         const REPEATED: &[Binding] = &[
             Binding {
-                group: "Files",
                 id: "save",
                 keys: &["C-s"],
-                title: "Save the file",
             },
             Binding {
-                group: "Files",
                 id: "save",
                 keys: &["C-x C-s"],
-                title: "Save the file again",
             },
         ];
         assert_eq!(
@@ -455,16 +421,12 @@ mod tests {
     #[test]
     fn test_chained_tables_bind_both_and_reject_an_id_repeated_across_them() {
         const SHARED: &[Binding] = &[Binding {
-            group: "Motion",
             id: "down",
             keys: &["j"],
-            title: "Move down",
         }];
         const OWN: &[Binding] = &[Binding {
-            group: "Editing",
             id: "delete",
             keys: &["d"],
-            title: "Delete",
         }];
         let table = KeyTable::new(OWN.iter().chain(SHARED)).unwrap();
         let ids: Vec<_> = table.help_rows().iter().map(|row| row.id).collect();
@@ -478,21 +440,16 @@ mod tests {
     #[test]
     fn test_layered_tables_add_keys_to_an_earlier_id_and_reject_one_repeated_in_a_layer() {
         const CORE: &[Binding] = &[Binding {
-            group: "Motion",
             id: "down",
             keys: &["<down>"],
-            title: "Move down",
         }];
         const OWN: &[Binding] = &[Binding {
-            group: "Other",
             id: "down",
             keys: &["C-n"],
-            title: "Ignored",
         }];
         let table = KeyTable::layered(&[CORE, OWN]).unwrap();
         let rows = table.help_rows();
         assert_eq!(rows.len(), 1);
-        assert_eq!((rows[0].group, rows[0].title), ("Motion", "Move down"));
         assert_eq!(rows[0].keys, [keys("<down>"), keys("C-n")]);
         const REPEATED: &[Binding] = &[CORE[0], CORE[0]];
         assert_eq!(
@@ -505,16 +462,12 @@ mod tests {
     fn test_two_ids_on_one_default_key_surface_as_a_duplicate() {
         const CLASH: &[Binding] = &[
             Binding {
-                group: "Files",
                 id: "save",
                 keys: &["C-s"],
-                title: "Save the file",
             },
             Binding {
-                group: "Search",
                 id: "search",
                 keys: &["C-s"],
-                title: "Search forward",
             },
         ];
         let keymap = keymap(&KeyTable::new(CLASH).unwrap());
@@ -530,27 +483,23 @@ mod tests {
     }
 
     #[test]
-    fn test_key_hint_rows_pair_each_continuation_with_its_title() {
+    fn test_continuations_name_the_id_each_key_runs() {
         let table = table();
         let keymap = keymap(&table);
         let active = keymap.active(&[LAYER]);
         let rows: Vec<_> = active
             .continuations(&keys("C-x"))
             .into_iter()
-            .map(|next| {
-                (
-                    next.key.to_string(),
-                    next.command.and_then(|id| table.title(id)),
-                )
-            })
+            .map(|next| (next.key.to_string(), next.command.copied()))
             .collect();
         assert_eq!(
             rows,
             vec![
-                ("C-f".to_string(), Some("Open a file")),
-                ("C-s".to_string(), Some("Save the file")),
+                ("C-f".to_string(), Some("open")),
+                ("C-s".to_string(), Some("save")),
             ]
         );
-        assert_eq!(table.title("missing"), None);
+        assert!(table.contains("save"));
+        assert!(!table.contains("missing"));
     }
 }

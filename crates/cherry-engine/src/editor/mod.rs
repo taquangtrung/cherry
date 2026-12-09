@@ -1151,7 +1151,7 @@ mod tests {
         harness.keys("U");
         assert_eq!(harness.marked(), "a|bc");
         harness.keys("<right>");
-        assert_eq!(harness.marked(), "ab|c", "move-right keeps its other key");
+        assert_eq!(harness.marked(), "ab|c", "move_right keeps its other key");
     }
 
     #[test]
@@ -1367,19 +1367,19 @@ three",
         let second = harness.editor.open_document("cd");
         harness
             .editor
-            .bind_in_document(first, Mode::Normal, &["x"], "delete-to-line-end")
+            .bind_in_document(first, Mode::Normal, &["x"], "delete_to_line_end")
             .unwrap();
         harness.keys("x");
         assert_eq!(harness.marked(), "|", "x deletes to the line's end here");
         harness.editor.show_document(harness.view, second);
         harness.keys("x");
         assert_eq!(harness.marked(), "|d", "x deletes a char elsewhere");
-        let keys = harness.editor.keys_for(Mode::Normal, "delete-to-line-end");
+        let keys = harness.editor.keys_for(Mode::Normal, "delete_to_line_end");
         assert!(!keys.contains(&parse_keys("x")), "not every document's key");
         assert!(harness.editor.close_document(first));
         let error = harness
             .editor
-            .bind_in_document(first, Mode::Normal, &[], "delete-char");
+            .bind_in_document(first, Mode::Normal, &[], "delete_char");
         assert!(error.is_err(), "no keys: rejected");
     }
 
@@ -1414,7 +1414,7 @@ three",
         let view = harness.view;
         harness
             .editor
-            .run_command(view, "delete-char", Some(2))
+            .run_command(view, "delete_char", Some(2))
             .unwrap();
         assert_eq!(harness.marked(), "|cd");
         assert!(harness.editor.view(view).unwrap().pending_keys().is_empty());
@@ -1432,17 +1432,17 @@ three",
     fn test_help_rows_and_keys_for_report_the_keys_in_force() {
         let mut editor = Editor::new(EditorOptions::default());
         register_shout(&mut editor);
-        editor.bind(Mode::Normal, &["C-d"], "delete-char").unwrap();
+        editor.bind(Mode::Normal, &["C-d"], "delete_char").unwrap();
         editor.bind(Mode::Normal, &["g s"], "shout").unwrap();
         editor.override_keys(Mode::Normal, "undo", &["U"]).unwrap();
         let rows = editor.help_rows(Mode::Normal);
         let row = |id: &str| rows.iter().find(|row| row.id == id).unwrap();
         assert_eq!(
-            row("delete-char").title,
-            "Delete the character under the cursor"
+            editor.command("delete_char").map(|info| info.title),
+            Some("Edit: Delete Character")
         );
         assert_eq!(
-            row("delete-char").keys,
+            row("delete_char").keys,
             [parse_keys("C-d"), parse_keys("x")]
         );
         assert_eq!(row("undo").keys, [parse_keys("U")]);
@@ -1475,13 +1475,13 @@ three",
                 (
                     "Q".to_string(),
                     Some("quit"),
-                    Some("Quit without saving"),
+                    Some("Quit Without Saving"),
                     false
                 ),
                 (
                     "Z".to_string(),
-                    Some("save-and-quit"),
-                    Some("Save and quit"),
+                    Some("save_and_quit"),
+                    Some("Save and Quit"),
                     false
                 ),
             ]
@@ -1652,14 +1652,14 @@ three",
         let cursor = render_view(&harness.editor, view, &mut surface).unwrap();
         assert_eq!(cursor.shape, CursorShape::Bar);
         for id in [
-            "visual-charwise",
-            "visual-blockwise",
-            "delete-operator",
-            "enter-replace",
-            "enter-command-line",
-            "search-forward",
-            "exit-insert",
-            "exit-visual",
+            "select_chars",
+            "select_block",
+            "delete_operator",
+            "enter_replace_mode",
+            "enter_command_line",
+            "search_forward",
+            "exit_insert",
+            "exit_visual",
         ] {
             harness.editor.run_command(view, id, None).unwrap();
             assert_eq!(harness.mode(), Mode::Insert, "{id} keeps Insert mode");
@@ -1670,11 +1670,11 @@ three",
         harness.requests();
         harness
             .editor
-            .run_command(view, "line-start", None)
+            .run_command(view, "line_start", None)
             .unwrap();
         harness
             .editor
-            .run_command(view, "delete-char", None)
+            .run_command(view, "delete_char", None)
             .unwrap();
         assert_eq!(harness.marked(), "|exonexv:/?x ", "other commands run");
         for kind in [MouseEventKind::Press, MouseEventKind::DoubleClick] {
@@ -1769,7 +1769,7 @@ three",
         assert_eq!(harness.mode(), Mode::Visual);
         harness
             .editor
-            .run_command(second, "search-forward", None)
+            .run_command(second, "search_forward", None)
             .unwrap();
         assert!(harness.editor.view(second).unwrap().prompt().is_some());
         harness

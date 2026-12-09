@@ -275,7 +275,7 @@ mod tests {
     fn trie() -> KeyTrie<&'static str> {
         let mut trie = KeyTrie::new();
         for (spec, command) in [
-            ("x", "delete-char"),
+            ("x", "delete_char"),
             ("C-x C-f", "open"),
             ("C-x r t", "string-rectangle"),
             ("g", "goto"),
@@ -291,7 +291,7 @@ mod tests {
         let (trie, mut resolver, now) = (trie(), Resolver::new(TIMEOUT), Timestamp::default());
         assert_eq!(
             resolver.feed(&trie, key("x"), now),
-            vec![matched("delete-char", "x")]
+            vec![matched("delete_char", "x")]
         );
         assert!(resolver.pending().is_empty());
     }
@@ -322,7 +322,7 @@ mod tests {
         assert!(resolver.pending().is_empty());
         assert_eq!(
             resolver.feed(&trie, key("x"), now),
-            vec![matched("delete-char", "x")]
+            vec![matched("delete_char", "x")]
         );
     }
 
@@ -365,7 +365,7 @@ mod tests {
         resolver.feed(&trie, key("g"), now);
         assert_eq!(
             resolver.feed(&trie, key("x"), now),
-            vec![matched("goto", "g"), matched("delete-char", "x")]
+            vec![matched("goto", "g"), matched("delete_char", "x")]
         );
         resolver.feed(&trie, key("g"), now);
         assert_eq!(
@@ -434,7 +434,7 @@ mod tests {
         resolver.reset();
         assert_eq!(
             resolver.feed(&trie, key("x"), now),
-            vec![matched("delete-char", "x")]
+            vec![matched("delete_char", "x")]
         );
     }
 

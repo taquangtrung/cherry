@@ -24,7 +24,7 @@
 //!   and `k` on soft-wrapped lines; exclusive. They keep the cell they
 //!   started from across rows too short to reach it, as `j` and `k` keep
 //!   their column, and after `$` keep to each row's end.
-//! - `toggle-wrap`, bound to no key, turns soft wrap on or off in the view
+//! - `toggle_wrap`, bound to no key, turns soft wrap on or off in the view
 //!   alone, over the editor's `wrap` option.
 
 use super::command::CommandContext;
@@ -141,7 +141,7 @@ pub(crate) fn scroll_cursor_top_line_start(cx: &mut CommandContext<'_>) {
 
 /// `C-l`: the cursor's row to the middle of the view; run again right
 /// after, to the top, then the bottom, and round, as Emacs's
-/// `recenter-top-bottom` does.
+/// `recenter_line` does.
 pub(crate) fn recenter_top_bottom(cx: &mut CommandContext<'_>) {
     let seq = cx.editor.command_seq();
     let place = match cx.editor.view_ref(cx.view).recentered() {
@@ -230,7 +230,7 @@ pub(crate) fn screen_row_up(cx: &mut CommandContext<'_>) {
     }
 }
 
-/// `toggle-wrap`: turns soft wrap off in the view when it wraps, on when
+/// `toggle_wrap`: turns soft wrap off in the view when it wraps, on when
 /// it does not, for this view alone.
 pub(crate) fn toggle_wrap(cx: &mut CommandContext<'_>) {
     let wraps = cx.editor.layout_options(cx.view).wrap;
@@ -471,7 +471,7 @@ mod tests {
         harness.editor.resize_view(other, 20, 10);
         harness
             .editor
-            .run_command(other, "half-page-down", None)
+            .run_command(other, "half_page_down", None)
             .unwrap();
         let top = harness.editor.view(other).unwrap().scroll().line;
         assert_eq!(top, 5, "the other view scrolls half its rows");
@@ -771,14 +771,14 @@ mod tests {
         let view = harness.view;
         harness
             .editor
-            .run_command(view, "toggle-wrap", None)
+            .run_command(view, "toggle_wrap", None)
             .unwrap();
         harness.keys("j");
         assert_eq!(harness.marked(), "abcdefgh\nx|y", "unwrapped: a line");
         harness.keys("k");
         harness
             .editor
-            .run_command(view, "toggle-wrap", None)
+            .run_command(view, "toggle_wrap", None)
             .unwrap();
         harness.keys("j");
         assert_eq!(harness.marked(), "abcde|fgh\nxy", "wrapped again: a row");
