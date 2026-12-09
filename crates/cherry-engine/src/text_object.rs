@@ -278,7 +278,7 @@ fn inner_brackets(document: &Document, open_at: usize, close_at: usize) -> Opera
 }
 
 /// Whether line `line` holds only blanks.
-fn is_blank_line(document: &Document, line: usize) -> bool {
+pub(crate) fn is_blank_line(document: &Document, line: usize) -> bool {
     let text = document.line_text(line).unwrap_or_default();
     text.chars().all(|c| matches!(c, ' ' | '\t'))
 }

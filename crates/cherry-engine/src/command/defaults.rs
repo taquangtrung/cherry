@@ -14,6 +14,7 @@ use crate::insert;
 use crate::keys::Binding;
 use crate::kill;
 use crate::line_edit;
+use crate::lines;
 use crate::mark;
 use crate::motion;
 use crate::operator;
@@ -244,6 +245,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("decrement_number", "Edit: Decrement Number"),
         edit::decrement,
+    ),
+    (
+        CommandInfo::new("deduplicate_lines", "Edit: Deduplicate Lines").keywords(&["unique"]),
+        lines::deduplicate_lines,
     ),
     (
         CommandInfo::new("delete_all_folds", "Fold: Delete All Folds"),
@@ -651,6 +656,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         completion::next_completion_or_down,
     ),
     (
+        CommandInfo::new("next_fold", "Fold: Next Fold"),
+        fold::next_fold,
+    ),
+    (
         CommandInfo::new("next_history_entry", "Prompt: Next History Entry").keys_only(),
         prompt::history_next,
     ),
@@ -765,6 +774,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         completion::previous_completion_or_up,
     ),
     (
+        CommandInfo::new("prev_fold", "Fold: Previous Fold"),
+        fold::previous_fold,
+    ),
+    (
         CommandInfo::new("prev_history_entry", "Prompt: Previous History Entry").keys_only(),
         prompt::history_previous,
     ),
@@ -834,7 +847,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         CommandInfo::new("query_replace", "Search: Query Replace"),
         substitute::query_replace_text,
     ),
-    (CommandInfo::new("quit", "File: Quit Without Saving"), request::quit),
+    (
+        CommandInfo::new("quit", "File: Quit Without Saving"),
+        request::quit,
+    ),
     (
         CommandInfo::new("quoted_insert", "Edit: Quoted Insert").keys_only(),
         insert::quoted_insert,
@@ -901,6 +917,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("restore_replaced_char", "Edit: Restore Replaced Character").keys_only(),
         replace::backspace,
+    ),
+    (
+        CommandInfo::new("reverse_lines", "Edit: Reverse Lines"),
+        lines::reverse_lines,
     ),
     (
         CommandInfo::new("right_or_selection_end", "Navigate: Right or Selection End").keys_only(),
@@ -1038,6 +1058,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         search::select_next_match,
     ),
     (
+        CommandInfo::new("select_paragraph", "Select: Select Paragraph"),
+        lines::select_paragraph,
+    ),
+    (
         CommandInfo::new("select_prev_match", "Select: Select Previous Match"),
         search::select_previous_match,
     ),
@@ -1096,6 +1120,14 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("slurp_forward", "S-Expression: Slurp Forward"),
         sexp::slurp_forward,
+    ),
+    (
+        CommandInfo::new("sort_lines_asc", "Edit: Sort Lines Ascending"),
+        lines::sort_lines_ascending,
+    ),
+    (
+        CommandInfo::new("sort_lines_desc", "Edit: Sort Lines Descending"),
+        lines::sort_lines_descending,
     ),
     (
         CommandInfo::new("splice_sexp", "S-Expression: Splice"),
@@ -1220,6 +1252,11 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("uppercase_word", "Edit: Uppercase Word").keywords(&["upcase"]),
         line_edit::upcase_word,
+    ),
+    (
+        CommandInfo::new("wrap_or_join_paragraph", "Edit: Wrap or Join Paragraph")
+            .keywords(&["fill", "unfill"]),
+        lines::wrap_or_join_paragraph,
     ),
     (
         CommandInfo::new("yank_last_kill", "Edit: Yank Last Kill").keywords(&["paste"]),

@@ -24,13 +24,17 @@
 //! In the Cherry and Vim styles: `zc` closes, `zo` opens, `za` toggles, `zM`
 //! closes every fold the document has room for and `zR` opens them all,
 //! `zd` deletes the fold at the cursor and `zE` every fold. In the standard
-//! style, Ctrl+{ folds and Ctrl+} unfolds.
+//! style, Ctrl+{ folds and Ctrl+} unfolds. `next_fold` and `prev_fold`, with
+//! no keys, go to the first line of the next or previous fold, one the view
+//! has or one the document's ranges give.
 
 use std::ops::RangeInclusive;
 
 use super::command::CommandContext;
-use super::document::{Document, last_line, line_of, start_of_line};
+use super::document::{Document, first_non_blank_in, last_line, line_of, start_of_line};
 use super::editor::{Editor, ViewId};
+use super::mark::jump_to;
+use super::operator::MotionKind;
 use super::view::Mode;
 
 // ========================================================================
@@ -90,6 +94,14 @@ impl Folds {
             .map(|fold| fold.lines(document))
             .filter(|lines| lines.start() < lines.end() && lines.contains(&line))
             .max_by_key(|lines| lines.end() - lines.start())
+    }
+
+    /// The first line of each fold, in no order.
+    pub(crate) fn first_lines<'a>(
+        &'a self,
+        document: &'a Document,
+    ) -> impl Iterator<Item = usize> + 'a {
+        self.folds.iter().map(|fold| *fold.lines(document).start())
     }
 
     /// Whether the view has no folds.
@@ -326,6 +338,39 @@ pub(crate) fn step_lines(
     line
 }
 
+/// `next_fold`: goes to the first line of the nearest fold below the
+/// cursor's line, as Vim's `zj` does.
+pub(crate) fn next_fold(cx: &mut CommandContext<'_>) {
+    step_to_fold(cx, true);
+}
+
+/// `prev_fold`: goes to the first line of the nearest fold above the
+/// cursor's line.
+pub(crate) fn previous_fold(cx: &mut CommandContext<'_>) {
+    step_to_fold(cx, false);
+}
+
+/// Goes to the first line of the nearest fold below (`down`) or above the
+/// cursor's line, a fold the view has or one the document's ranges give,
+/// onto its text, as a jump; nothing when there is none that way.
+fn step_to_fold(cx: &mut CommandContext<'_>, down: bool) {
+    let line = cursor_line(cx.editor, cx.view);
+    let ranges = cx.editor.fold_ranges_of(cx.view);
+    let document = cx.editor.document_of(cx.view);
+    let folds = cx.editor.view_ref(cx.view).folds();
+    let starts = folds
+        .first_lines(document)
+        .chain(ranges.iter().map(|range| *range.start()));
+    let target = match down {
+        true => starts.filter(|start| *start > line).min(),
+        false => starts.filter(|start| *start < line).max(),
+    };
+    if let Some(target) = target {
+        let offset = first_non_blank_in(document, start_of_line(document, target));
+        jump_to(cx, MotionKind::Linewise, offset);
+    }
+}
+
 /// `za`: closes the fold at the cursor's line when none there is closed,
 /// else opens it.
 pub(crate) fn toggle_fold(cx: &mut CommandContext<'_>) {
@@ -540,6 +585,28 @@ mod tests {
             .set_fold_ranges(document, iter::once(0..=3).collect());
         harness.keys("z c");
         assert_eq!(rows(&harness), ["a \u{22ef} 3 lines", "e"]);
+    }
+
+    #[test]
+    fn test_next_and_previous_fold_go_to_a_fold_s_first_line() {
+        let mut harness = Harness::new("|a\n  b\nc\n  d\ne\n  f");
+        let document = harness.editor.view(harness.view).expect("open").document();
+        harness
+            .editor
+            .set_fold_ranges(document, vec![1..=2, 4..=5]);
+        harness.keys("j j V j z f");
+        let view = harness.view;
+        let run = |harness: &mut Harness, id: &str| {
+            harness.editor.run_command(view, id, None).expect("a command");
+        };
+        harness.keys("g g");
+        run(&mut harness, "next_fold");
+        assert_eq!(harness.marked(), "a\n  |b\nc\n  d\ne\n  f", "the host's range");
+        run(&mut harness, "next_fold");
+        assert_eq!(harness.marked(), "a\n  b\n|c\n  d\ne\n  f", "the view's fold");
+        run(&mut harness, "next_fold");
+        run(&mut harness, "prev_fold");
+        assert_eq!(harness.marked(), "a\n  b\n|c\n  d\ne\n  f");
     }
 
     #[test]

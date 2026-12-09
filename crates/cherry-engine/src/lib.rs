@@ -164,6 +164,7 @@ pub mod keys;
 mod kill;
 mod line_diff;
 mod line_edit;
+mod lines;
 mod mark;
 pub mod markup;
 mod motion;
