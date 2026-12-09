@@ -336,7 +336,13 @@ impl EditorView {
     /// the scrollbar, where a press scrolls rather than placing the cursor;
     /// `None` elsewhere, leaving the host's text beam.
     pub fn cursor_at(&self, point: Point) -> Option<CursorIcon> {
-        self.scrollbar.is_over(point).then_some(CursorIcon::Default)
+        self.is_over_scrollbar(point).then_some(CursorIcon::Default)
+    }
+
+    /// Whether `point` is over the scrollbar, while it shows: where the
+    /// view takes the pointer before anything its host lays nearby.
+    pub fn is_over_scrollbar(&self, point: Point) -> bool {
+        self.scrollbar.is_over(point)
     }
 
     /// Draws the bracket at the cursor and the one matching it as `look`
