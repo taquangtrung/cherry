@@ -9,7 +9,9 @@
 //! top just enough to show the cursor with
 //! [`EditorOptions::scroll_margin`] rows above and below it, fewer where the
 //! document starts or ends: at the last line the cursor sits on the bottom
-//! row, never above blank rows. Without wrap, the view also scrolls
+//! row, never above blank rows. Where `j` and `k` go by lines rather than
+//! screen rows ([`EditorOptions::display_line_motions`] off), the cursor
+//! stands for its whole line, the margin kept round all its rows. Without wrap, the view also scrolls
 //! sideways, just enough to show the cursor's cell.
 //!
 //! # Modes and pending keys
@@ -1572,11 +1574,28 @@ impl View {
             Some(_) => 0,
             None => options.scroll_margin.min((height - 1) / 2),
         };
+        // Where motions go by lines, the margin is kept round the cursor's
+        // whole line; a waived margin (`L`) keeps to the cursor's row.
+        let whole_line =
+            options.wrap && !options.display_line_motions && self.margin_waived_at.is_none();
+        let (first, last) = match whole_line {
+            true => (
+                ScreenRow { line, row: 0 },
+                ScreenRow {
+                    line,
+                    row: area.row_count(line) - 1,
+                },
+            ),
+            false => (cursor, cursor),
+        };
         let mut top = self.top().min(cursor);
         top.row = top.row.min(area.row_count(top.line) - 1);
-        top = top.min(area.rows_above(cursor, margin));
-        let below = area.rows_below(cursor, margin);
-        top = top.max(area.rows_above(cursor, height - 1 - below));
+        let below = area.rows_below(last, margin);
+        top = top.max(area.rows_above(last, height - 1 - below));
+        // The line's start wins over its end when it is too tall for both,
+        // and the cursor's own row shows whatever the line's height.
+        top = top.min(area.rows_above(first, margin));
+        top = top.max(area.rows_above(cursor, height - 1)).min(cursor);
         self.scroll.line = top.line;
         self.scroll.row = top.row;
         self.scroll.column = if options.wrap {
@@ -2028,6 +2047,43 @@ mod tests {
         assert_eq!((view.scroll().line, view.scroll().row), (1, 0));
         go_to_line(&mut view, &document, &options, 0);
         assert_eq!((view.scroll().line, view.scroll().row), (0, 0));
+    }
+
+    #[test]
+    fn test_the_margin_is_kept_round_the_whole_line_unless_motions_go_by_screen_rows() {
+        // Each line wraps into three rows: line 5 is rows 15 to 17.
+        let lines = vec!["aaaaaaaaaa"; 20].join("\n");
+        let document = Document::new(&lines);
+        let by_lines = options(2, true);
+        let mut view = view(4, 10);
+        go_to_line(&mut view, &document, &by_lines, 5);
+        assert_eq!(
+            (view.scroll().line, view.scroll().row),
+            (3, 1),
+            "two rows below the line's last row, 17"
+        );
+        let by_rows = EditorOptions {
+            display_line_motions: true,
+            ..by_lines
+        };
+        let mut view = self::view(4, 10);
+        go_to_line(&mut view, &document, &by_rows, 5);
+        assert_eq!(
+            (view.scroll().line, view.scroll().row),
+            (2, 2),
+            "two rows below the cursor's row, 15"
+        );
+    }
+
+    #[test]
+    fn test_a_line_taller_than_the_view_still_shows_the_cursors_row() {
+        // One line of fifteen rows; the cursor on row 12.
+        let document = Document::new(&"a".repeat(60));
+        let options = options(2, true);
+        let mut view = view(4, 10);
+        view.set_selection(Selection::point(50));
+        view.scroll_to_cursor(&document, &Decorations::default(), &options);
+        assert_eq!(view.scroll().row, 3, "rows 3 to 12 show");
     }
 
     #[test]
