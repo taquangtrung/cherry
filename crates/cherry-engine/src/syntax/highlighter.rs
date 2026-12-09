@@ -444,6 +444,15 @@ mod tests {
         assert_eq!(text(&editor, view), "struct S;\nimpl S {\n    \n}\n");
         keys(&mut editor, view, "u v a c d");
         assert_eq!(text(&editor, view), "struct S;\n\n");
+        keys(&mut editor, view, "u");
+        editor.set_cursor(view, source.find("let").unwrap());
+        editor.run_command(view, "select_function", None).unwrap();
+        keys(&mut editor, view, "d");
+        assert_eq!(
+            text(&editor, view),
+            "struct S;\nimpl S {\n    \n}\n",
+            "the method"
+        );
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! Edits of a document's text and walks of its undo history, and the
 //! lines `:g` and `:norm` run commands on.
 
+use std::ops;
+
 use crate::document::last_line;
 use crate::document::{Position, normalize_line_breaks, start_of_line};
 use crate::ex::{LineAnchors, lines_insertion};
@@ -126,6 +128,20 @@ impl Editor {
                 }
             }
         }
+        self.sync_snippet_mirrors(view);
+    }
+
+    /// Makes the mirrors of the snippet `view` fills in show their stops'
+    /// text again, when one does not.
+    pub(crate) fn sync_snippet_mirrors(&mut self, view: ViewId) {
+        let document = &self.documents[self.views[view].document()].document;
+        let edits = self.views[view]
+            .snippet()
+            .map(|snippet| snippet.mirror_edits(document))
+            .unwrap_or_default();
+        if !edits.is_empty() {
+            self.commit_edits(view, edits);
+        }
     }
 
     /// Puts `text`, whole lines (a final line break is optional), into
@@ -158,6 +174,23 @@ impl Editor {
             .is_some_and(|state| state.mode() == Mode::Insert)
         {
             snippet::insert(self, view, snippet);
+        }
+    }
+
+    /// Edits `ranges` of the document of `view` together, as a language
+    /// server's linked editing does: the cursor goes to the end of the
+    /// first, whose text the first char typed replaces, and the others
+    /// show what is typed there, until Insert mode is left or `<tab>` is
+    /// pressed. For renaming a tag and its closing tag, or a LaTeX
+    /// environment's `\begin` and `\end`. Ranges must not overlap. Does
+    /// nothing outside Insert mode or with no ranges.
+    pub fn edit_linked(&mut self, view: ViewId, ranges: Vec<ops::Range<usize>>) {
+        if self
+            .views
+            .get(view)
+            .is_some_and(|state| state.mode() == Mode::Insert)
+        {
+            snippet::link(self, view, ranges);
         }
     }
 

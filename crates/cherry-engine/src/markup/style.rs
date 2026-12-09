@@ -399,14 +399,14 @@ fn word_count(cx: &mut CommandContext<'_>) {
 }
 
 /// Goes to Insert mode, then types `snippet` at the cursor.
-fn insert_snippet(cx: &mut CommandContext<'_>, snippet: &str) {
+pub(super) fn insert_snippet(cx: &mut CommandContext<'_>, snippet: &str) {
     if cx.editor.run_command(cx.view, ENTER_INSERT, None).is_ok() {
         cx.editor.insert_snippet(cx.view, snippet);
     }
 }
 
 /// Shows the user `message`.
-fn notice(cx: &mut CommandContext<'_>, level: NoticeLevel, message: String) {
+pub(super) fn notice(cx: &mut CommandContext<'_>, level: NoticeLevel, message: String) {
     cx.editor
         .request(HostRequest::Notice(NoticeRequest { level, message }));
 }
@@ -420,7 +420,7 @@ fn markup_of(cx: &CommandContext<'_>) -> Option<Markup> {
 }
 
 /// The document of the view `cx` runs in and its cursor.
-fn state<'a>(cx: &'a CommandContext<'_>) -> Option<(&'a Document, usize)> {
+pub(super) fn state<'a>(cx: &'a CommandContext<'_>) -> Option<(&'a Document, usize)> {
     let view = cx.editor.view(cx.view)?;
     Some((cx.editor.document(view.document())?, view.cursor()))
 }
@@ -428,7 +428,7 @@ fn state<'a>(cx: &'a CommandContext<'_>) -> Option<(&'a Document, usize)> {
 /// The chars the visual selection of the view `cx` runs in covers: from
 /// the first char to past the last, a line selection without its last
 /// line's break; `None` outside the visual modes.
-fn selection(cx: &CommandContext<'_>, document: &Document) -> Option<Range<usize>> {
+pub(super) fn selection(cx: &CommandContext<'_>, document: &Document) -> Option<Range<usize>> {
     let view = cx.editor.view(cx.view)?;
     let anchor = view.visual_anchor()?;
     let (start, end) = (anchor.min(view.cursor()), anchor.max(view.cursor()));
@@ -725,7 +725,7 @@ fn without_tags(text: &str) -> String {
 }
 
 /// `text` with the chars a snippet reads (`$`, `}`, `\`) escaped.
-fn escape_snippet(text: &str) -> String {
+pub(super) fn escape_snippet(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.chars() {
         if matches!(c, '$' | '}' | '\\') {

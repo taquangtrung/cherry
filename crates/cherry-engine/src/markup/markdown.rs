@@ -7,6 +7,9 @@
 //! - `promote_heading` and `demote_heading` take a `#` from or give one
 //!   to the heading on the cursor's line, or take two blanks from or give
 //!   them to the indent of the list item there.
+//! - `promote_subtree` and `demote_subtree` do the same to the heading
+//!   the cursor is under and every heading under it, up to the next one
+//!   as high.
 //! - `toggle_markdown_task` ticks the task (`- [ ]`) on the cursor's line,
 //!   or unticks it.
 //! - `renumber_list` numbers the ordered list the cursor is in again,
@@ -39,6 +42,10 @@ type Run = fn(&mut CommandContext<'_>);
 /// Each command: its description and what it runs.
 const COMMANDS: &[(CommandInfo, Run)] = &[
     (
+        CommandInfo::new("demote_subtree", "Markdown: Demote Subtree").languages(&["markdown"]),
+        demote_subtree,
+    ),
+    (
         CommandInfo::new("demote_heading", "Markdown: Demote Heading").languages(&["markdown"]),
         demote,
     ),
@@ -53,6 +60,10 @@ const COMMANDS: &[(CommandInfo, Run)] = &[
     (
         CommandInfo::new("promote_heading", "Markdown: Promote Heading").languages(&["markdown"]),
         promote,
+    ),
+    (
+        CommandInfo::new("promote_subtree", "Markdown: Promote Subtree").languages(&["markdown"]),
+        promote_subtree,
     ),
     (
         CommandInfo::new("renumber_list", "Markdown: Renumber List").languages(&["markdown"]),
@@ -111,6 +122,61 @@ fn demote(cx: &mut CommandContext<'_>) {
         }
         list_marker_at(text).map(|_| format!("{LIST_INDENT}{text}"))
     });
+}
+
+/// `promote_subtree`: the heading the cursor is under and those under it
+/// one level up; nothing when one of them is at the top already.
+fn promote_subtree(cx: &mut CommandContext<'_>) {
+    shift_subtree(cx, |level| (level > 1).then(|| level - 1));
+}
+
+/// `demote_subtree`: the heading the cursor is under and those under it
+/// one level down; nothing when one of them is at the bottom already.
+fn demote_subtree(cx: &mut CommandContext<'_>) {
+    shift_subtree(cx, |level| (level < MAX_LEVEL).then_some(level + 1));
+}
+
+/// Gives each heading of the subtree the cursor is in the level `shift`
+/// makes of its own, as one edit, the cursor kept on its text; nothing
+/// outside every heading or when `shift` refuses one.
+fn shift_subtree(cx: &mut CommandContext<'_>, shift: impl Fn(usize) -> Option<usize>) {
+    let Some((document, cursor)) = state(cx) else {
+        return;
+    };
+    let line = position(document, cursor).line;
+    let text = document.slice(0..document.len_chars());
+    let headings: Vec<(usize, usize)> = outline(Format::Markdown, &text)
+        .into_iter()
+        .filter_map(|entry| {
+            let level = heading_level(&document.line_text(entry.line).unwrap_or_default());
+            (level > 0).then_some((entry.line, level))
+        })
+        .collect();
+    let Some(root) = headings.iter().rposition(|(at, _)| *at <= line) else {
+        return;
+    };
+    let top = headings[root].1;
+    let shifted: Option<Vec<(usize, usize, usize)>> = headings[root..]
+        .iter()
+        .enumerate()
+        .take_while(|(index, (_, level))| *index == 0 || *level > top)
+        .map(|(_, (at, level))| Some((*at, *level, shift(*level)?)))
+        .collect();
+    let Some(shifted) = shifted else {
+        return;
+    };
+    let mut edits = Vec::new();
+    let mut moved = 0;
+    for (at, level, new) in shifted {
+        let start = line_start(document, at);
+        edits.push(Edit::new(start..start + level, "#".repeat(new)));
+        if at == line {
+            moved = new.cast_signed() - level.cast_signed();
+        }
+    }
+    let cursor = cursor.saturating_add_signed(moved);
+    cx.editor.apply_edits(cx.view, edits);
+    cx.editor.set_cursor(cx.view, cursor);
 }
 
 /// `toggle_markdown_task`.
@@ -296,6 +362,25 @@ mod tests {
         assert_eq!(ran("  1. a", 2, "promote_heading").0, "1. a");
         assert_eq!(ran("- [ ] a", 6, "toggle_markdown_task").0, "- [x] a");
         assert_eq!(ran("- [x] a", 6, "toggle_markdown_task").0, "- [ ] a");
+    }
+
+    #[test]
+    fn test_a_subtree_moves_with_its_heading_and_stops_at_one_as_high() {
+        let text = "# a\n## b\nx\n### c\n## d\n# e";
+        assert_eq!(
+            ran(text, 7, "demote_subtree"),
+            ("# a\n### b\nx\n#### c\n## d\n# e".to_string(), 8)
+        );
+        assert_eq!(
+            ran(text, 0, "promote_subtree").0,
+            text,
+            "a top heading has nowhere to go"
+        );
+        let fenced = "## a\n```\n# not a heading\n```";
+        assert_eq!(
+            ran(fenced, 0, "promote_subtree").0,
+            "# a\n```\n# not a heading\n```"
+        );
     }
 
     #[test]

@@ -12,6 +12,7 @@ use cherry_engine::{CommandInfo, Editor, EditorOptions, markup};
 
 /// The groups a title may name, before its colon.
 const GROUPS: &[&str] = &[
+    "BibTeX",
     "Completion",
     "Cursors",
     "Edit",
@@ -45,6 +46,8 @@ const SMALL_WORDS: &[&str] = &[
 /// An editor with every command Cherry describes registered.
 fn editor() -> Editor {
     let mut editor = Editor::new(EditorOptions::default());
+    markup::register_bibtex_commands(&mut editor).expect("the ids are free");
+    markup::register_latex_commands(&mut editor).expect("the ids are free");
     markup::register_markdown_commands(&mut editor).expect("the ids are free");
     markup::register_style_commands(&mut editor).expect("the ids are free");
     #[cfg(feature = "syntax-engine")]

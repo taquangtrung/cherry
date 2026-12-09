@@ -12,6 +12,11 @@
 //! - [`register_markdown_commands`] adds commands for writing Markdown:
 //!   heading steps, promoting and demoting, task boxes, and renumbering a
 //!   list.
+//! - [`register_bibtex_commands`] adds commands that sort a BibTeX
+//!   file's entries by key or by year.
+//! - [`register_latex_commands`] adds commands for writing LaTeX:
+//!   starting and renaming an environment, toggling display math, and
+//!   extracting a new command.
 //! - [`register_style_commands`] adds the commands every markup has its
 //!   own way of writing: bold, italic, code, math, and strikethrough, a
 //!   link, and a word count, in Markdown, LaTeX, Typst, Org, or HTML by the
@@ -30,13 +35,17 @@
 //! cherry_engine::markup::register_markdown_commands(&mut editor).expect("ids are free");
 //! ```
 
+mod bibtex;
 mod conceal;
+mod latex;
 mod markdown;
 mod numbering;
 mod outline;
 mod style;
 
+pub use bibtex::register_bibtex_commands;
 pub use conceal::markdown_conceals;
+pub use latex::register_latex_commands;
 pub use markdown::register_markdown_commands;
 pub use numbering::{HeadingNumber, heading_numbers};
 pub use outline::{Format, OutlineEntry, outline};

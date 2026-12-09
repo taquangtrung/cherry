@@ -14,12 +14,16 @@
 //! a stop with a placeholder, or Backspace, replaces the placeholder
 //! whole. Edits carry the stops along, text typed at a stop's end growing
 //! it. The snippet ends at its last stop, when Insert mode is left, or
-//! when an undo or redo changes the text. A number used twice is a stop
-//! only where it first appears.
+//! when an undo or redo changes the text. A number used again mirrors
+//! the stop where it first appears: its later places show what is typed
+//! there, as `\\begin{$1}…\\end{$1}` types the name twice. Linked editing
+//! ([`Editor::edit_linked`](crate::Editor::edit_linked)) fills in ranges
+//! already in the document the same way.
 
 use std::ops::Range;
 
 use super::command::CommandContext;
+use super::document::Document;
 use super::editor::{Editor, ViewId};
 use super::insert::insert_text;
 use super::transaction::{Assoc, ChangeSet, Edit};
@@ -51,6 +55,9 @@ const TAB: &str = "\t";
 /// A snippet's text without its syntax, and its tab stops.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Snippet {
+    /// The later places of a stop's number, as char ranges of `text`, each
+    /// with the index of the stop it mirrors.
+    pub mirrors: Vec<(usize, Range<usize>)>,
     /// The stops in the order they are visited, as char ranges of `text`:
     /// their placeholders, or empty where they have none.
     pub stops: Vec<Range<usize>>,
@@ -68,6 +75,9 @@ pub(crate) struct SnippetSession {
     /// The stop the cursor went to last; `None` before the first, for a
     /// snippet a completion typed.
     index: Option<usize>,
+    /// The places that show what is typed at a stop, as char ranges of the
+    /// document, each with the index of its stop.
+    mirrors: Vec<(usize, Range<usize>)>,
     /// The stops, as char ranges of the document, in visiting order.
     stops: Vec<Range<usize>>,
 }
@@ -76,6 +86,9 @@ pub(crate) struct SnippetSession {
 struct Parser<'a> {
     /// The chars left to read.
     chars: std::iter::Peekable<std::str::Chars<'a>>,
+    /// The later places of a number seen before, by number and range in
+    /// `text`.
+    mirrors: Vec<(u32, Range<usize>)>,
     /// The stops found, by number and range in `text`.
     stops: Vec<(u32, Range<usize>)>,
     /// The text so far.
@@ -94,6 +107,7 @@ impl Snippet {
         let mut parser = Parser {
             chars: source.chars().peekable(),
             len: 0,
+            mirrors: Vec::new(),
             stops: Vec::new(),
             text: String::new(),
         };
@@ -104,11 +118,18 @@ impl Snippet {
             0 => u32::MAX,
             number => *number,
         });
+        let index_of = |number: u32| numbered.iter().position(|(seen, _)| *seen == number);
+        let mirrors = parser
+            .mirrors
+            .into_iter()
+            .filter_map(|(number, range)| Some((index_of(number)?, range)))
+            .collect();
         let mut stops: Vec<Range<usize>> = numbered.into_iter().map(|(_, range)| range).collect();
         if !has_end {
             stops.push(parser.len..parser.len);
         }
         Self {
+            mirrors,
             stops,
             text: parser.text,
         }
@@ -162,8 +183,9 @@ impl Parser<'_> {
                 self.chars.next_if_eq(&CLOSE);
             }
         }
-        if !self.stops.iter().any(|(seen, _)| *seen == number) {
-            self.stops.push((number, start..self.len));
+        match self.stops.iter().any(|(seen, _)| *seen == number) {
+            true => self.mirrors.push((number, start..self.len)),
+            false => self.stops.push((number, start..self.len)),
         }
     }
 
@@ -182,11 +204,28 @@ impl SnippetSession {
     /// Carries the stops along `changes`, a stop's start staying before
     /// text typed at it and its end going after, so typing grows it.
     pub(crate) fn map(&mut self, changes: &ChangeSet) {
-        for stop in &mut self.stops {
-            let start = changes.map_position(stop.start, Assoc::Before);
-            let end = changes.map_position(stop.end, Assoc::After);
-            *stop = start..end.max(start);
-        }
+        let map = |range: &mut Range<usize>| {
+            let start = changes.map_position(range.start, Assoc::Before);
+            let end = changes.map_position(range.end, Assoc::After);
+            *range = start..end.max(start);
+        };
+        self.stops.iter_mut().for_each(map);
+        self.mirrors
+            .iter_mut()
+            .map(|(_, range)| range)
+            .for_each(map);
+    }
+
+    /// The edits that make each mirror show its stop's text again in
+    /// `document`; none when they all do.
+    pub(crate) fn mirror_edits(&self, document: &Document) -> Vec<Edit> {
+        self.mirrors
+            .iter()
+            .filter_map(|(index, range)| {
+                let text = document.slice(self.stops[*index].clone());
+                (document.slice(range.clone()) != text).then(|| Edit::new(range.clone(), text))
+            })
+            .collect()
     }
 }
 
@@ -206,17 +245,36 @@ pub(crate) fn insert(editor: &mut Editor, view: ViewId, snippet: &str) {
 /// Starts filling in `snippet`, typed already at `start` in `view`, the
 /// cursor left where it is.
 pub(crate) fn start_session(editor: &mut Editor, view: ViewId, start: usize, snippet: Snippet) {
-    let stops = snippet
-        .stops
-        .into_iter()
-        .map(|stop| start + stop.start..start + stop.end)
-        .collect();
+    let shift = |range: Range<usize>| start + range.start..start + range.end;
     let session = SnippetSession {
         fresh: false,
         index: None,
-        stops,
+        mirrors: snippet
+            .mirrors
+            .into_iter()
+            .map(|(index, range)| (index, shift(range)))
+            .collect(),
+        stops: snippet.stops.into_iter().map(shift).collect(),
     };
     editor.view_mut(view).set_snippet(Some(session));
+    editor.sync_snippet_mirrors(view);
+}
+
+/// Starts editing `ranges` of the document of `view` together, as the
+/// docs of [`Editor::edit_linked`] say.
+pub(crate) fn link(editor: &mut Editor, view: ViewId, ranges: Vec<Range<usize>>) {
+    let Some((first, others)) = ranges.split_first() else {
+        return;
+    };
+    let session = SnippetSession {
+        fresh: false,
+        index: None,
+        mirrors: others.iter().map(|range| (0, range.clone())).collect(),
+        stops: vec![first.clone(), first.end..first.end],
+    };
+    editor.view_mut(view).set_snippet(Some(session));
+    editor.sync_snippet_mirrors(view);
+    go_to(editor, view, 0);
 }
 
 /// `<tab>` in Insert mode: the next stop of the snippet being filled in,
@@ -256,7 +314,12 @@ pub(crate) fn take_placeholder(editor: &mut Editor, view: ViewId) -> bool {
     }
     session.fresh = false;
     editor.apply_edits(view, vec![Edit::new(stop.clone(), "")]);
-    editor.set_cursor(view, stop.start);
+    // A mirror before the stop moved it.
+    let start = editor
+        .view_ref(view)
+        .snippet()
+        .map_or(stop.start, |session| session.stops[index].start);
+    editor.set_cursor(view, start);
     true
 }
 
@@ -318,6 +381,34 @@ mod tests {
             .insert_snippet(harness.view, "fn ${1:name}($2) {}");
         harness.keys(keys);
         harness.marked()
+    }
+
+    #[test]
+    fn test_a_number_used_again_mirrors_what_is_typed_at_its_stop() {
+        let snippet = Snippet::parse("<${1:p}>$0</$1>");
+        assert_eq!(snippet.mirrors, [(0, 5..5)]);
+        let mut harness = Harness::new("|");
+        harness.keys("i");
+        harness
+            .editor
+            .insert_snippet(harness.view, "<${1:p}>$0</$1>");
+        assert_eq!(harness.marked(), "<p|></p>", "the placeholder mirrored");
+        harness.keys("d i v");
+        assert_eq!(harness.marked(), "<div|></div>");
+        harness.keys("<tab> x <esc> u");
+        assert_eq!(harness.marked(), "|", "one undo step");
+    }
+
+    #[test]
+    fn test_linked_ranges_take_what_is_typed_at_the_first() {
+        let mut harness = Harness::new("|<b>x</b>");
+        harness.keys("i");
+        let view = harness.view;
+        harness.editor.edit_linked(view, vec![1..2, 6..7]);
+        harness.keys("e m");
+        assert_eq!(harness.marked(), "<em|>x</em>");
+        harness.keys("<esc> a <bs>");
+        assert_eq!(harness.marked(), "<e|>x</em>", "Escape ended it");
     }
 
     #[test]
