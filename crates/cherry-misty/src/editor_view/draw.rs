@@ -275,7 +275,7 @@ impl EditorView {
             let strip = Rect::new(strip_x, area.y, strip_width, height);
             let rows = editor.view_rows(self.view);
             self.scrollbar
-                .draw(frame, strip, rows, theme, self.focused, Instant::now());
+                .draw(frame, strip, rows, theme, Instant::now());
         }
         let cursor = render_view(editor, self.view, &mut self.surface);
         let cursor = cursor.filter(|_| !prompt_open);

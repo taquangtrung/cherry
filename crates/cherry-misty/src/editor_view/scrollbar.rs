@@ -1,8 +1,7 @@
-//! The view's scrollbar, drawn and driven as a terminal's is: a thin thumb
-//! on a faint track down the view's right edge, shown while the text's
-//! screen rows overflow the view, at least [`MIN_THUMB`] tall, lit in the
-//! theme's hover color while the pointer is over it or drags it, and dimmed
-//! toward the background while the view is out of focus. Where the theme
+//! The view's scrollbar, drawn as misty draws every scrollbar
+//! ([`misty::widgets::Scrollbar`]) down the view's right edge, shown while
+//! the text's screen rows overflow the view, lit while the pointer is over
+//! it or drags it. Where the theme
 //! shows scrollbars only around scrolling ([`ScrollbarShow::Auto`]) it
 //! shows when the view scrolls and while the pointer is over it or drags
 //! it, then fades out (see [`ScrollbarFade`]). A press on the
@@ -13,7 +12,8 @@
 use cherry_engine::ViewRows;
 use std::time::Instant;
 
-use misty::{Frame, Input, Point, PointerButton, Rect, Rgb, ScrollbarFade, ScrollbarShow, Theme};
+use misty::widgets::Scrollbar as MistyScrollbar;
+use misty::{Frame, Input, Point, PointerButton, Rect, ScrollbarFade, ScrollbarShow, Theme};
 
 // ========================================================================
 // Constants
@@ -21,20 +21,7 @@ use misty::{Frame, Input, Point, PointerButton, Rect, Rgb, ScrollbarFade, Scroll
 
 /// How wide the strip the scrollbar takes at the view's right is, the part
 /// the pointer hits, in logical pixels.
-pub(super) const STRIP_WIDTH: f32 = 10.0;
-
-/// How wide the thumb and its track are drawn, at the strip's right, in
-/// logical pixels.
-const BAR_WIDTH: f32 = 5.0;
-
-/// The shortest the thumb gets, however long the text, in logical pixels.
-const MIN_THUMB: f32 = 20.0;
-
-/// How much of the border color the track is mixed with the background.
-const TRACK_BORDER_SHARE: f32 = 0.3;
-
-/// How far an unfocused view's thumb is dimmed toward the background.
-const UNFOCUSED_DIM: f32 = 0.5;
+pub(super) const STRIP_WIDTH: f32 = MistyScrollbar::TRACK_WIDTH;
 
 // ========================================================================
 // Data Structures
@@ -73,15 +60,13 @@ struct BarLayout {
 
 impl Scrollbar {
     /// Lays the scrollbar out in `strip` for `rows` and draws it in
-    /// `theme`'s colors, dimmed unless `focused`; nothing while the rows
-    /// fit the view.
+    /// `theme`'s colors; nothing while the rows fit the view.
     pub(super) fn draw(
         &mut self,
         frame: &mut Frame,
         strip: Rect,
         rows: Option<ViewRows>,
         theme: &Theme,
-        focused: bool,
         now: Instant,
     ) {
         let top = self.layout.map(|layout| layout.rows.top);
@@ -89,42 +74,32 @@ impl Scrollbar {
             self.fade.wake(now);
         }
         self.show = theme.scrollbar_show;
-        self.layout = rows.filter(|rows| rows.total > rows.shown).map(|rows| {
-            let scale = frame.scale_factor() as f32;
-            let share = rows.shown as f32 / rows.total as f32;
-            let thumb_height = (strip.height * share)
-                .max(MIN_THUMB * scale)
-                .min(strip.height);
-            BarLayout {
-                rows,
-                strip,
-                thumb_height,
-            }
-        });
-        let Some(layout) = self.layout else {
-            return;
-        };
         let lit = self.is_lit();
         let opacity = match (lit, self.show) {
             (true, ScrollbarShow::Auto) => 1.0,
             _ => self.fade.opacity(self.show, now),
         };
-        if opacity <= 0.0 {
-            return;
+        let scale_factor = frame.scale_factor();
+        let bar = rows.filter(|rows| rows.total > rows.shown).map(|rows| {
+            let bar = MistyScrollbar {
+                content: rows.total as f32,
+                lit,
+                offset: rows.top as f32,
+                opacity,
+                track: strip,
+                view: rows.shown as f32,
+            };
+            let layout = BarLayout {
+                rows,
+                strip,
+                thumb_height: bar.thumb(scale_factor).height,
+            };
+            (bar, layout)
+        });
+        self.layout = bar.map(|(_, layout)| layout);
+        if let Some((bar, _)) = bar {
+            bar.draw(frame, theme);
         }
-        let faded = |color: Rgb| color.mix(theme.background, 1.0 - opacity);
-        let scale = frame.scale_factor() as f32;
-        let width = (BAR_WIDTH * scale).round();
-        let x = (strip.x + strip.width - width).round();
-        let track = theme.background.mix(theme.border, TRACK_BORDER_SHARE);
-        frame.fill_rect(Rect::new(x, strip.y, width, strip.height), faded(track));
-        let thumb: Rgb = match (lit, focused) {
-            (true, _) => theme.scrollbar_hover,
-            (false, true) => theme.scrollbar,
-            (false, false) => theme.scrollbar.mix(theme.background, UNFOCUSED_DIM),
-        };
-        let top = layout.thumb_top();
-        frame.fill_rect(Rect::new(x, top, width, layout.thumb_height), faded(thumb));
     }
 
     /// When its next frame is due at `now`, while it fades; `None` once it
