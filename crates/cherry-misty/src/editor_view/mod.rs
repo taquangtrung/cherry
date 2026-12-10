@@ -1547,8 +1547,8 @@ mod tests {
             metrics.height,
         );
         assert!(
-            snapshot.contains_color(first_row, completion::selected_row_fill(&theme)),
-            "the typed match is lit with a neutral fill"
+            snapshot.contains_color(first_row, theme.selected_row),
+            "the typed match is lit as a selected row"
         );
         assert!(
             snapshot.contains_color(first_row, theme.border),
