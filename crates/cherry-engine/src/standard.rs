@@ -293,7 +293,11 @@ fn move_lines(cx: &mut CommandContext<'_>, down: bool) {
         false => offset - moved,
     };
     cx.editor.apply_edits(cx.view, vec![Edit::new(span, text)]);
-    let selection = Selection::single(Range::new(shift(range.anchor), shift(range.head)));
+    // A selection ending at the start of the line after the block ends at
+    // the text's end once the block moves below the last line.
+    let len = cx.editor.document_of(cx.view).len_chars();
+    let place = |offset: usize| shift(offset).min(len);
+    let selection = Selection::single(Range::new(place(range.anchor), place(range.head)));
     cx.editor.view_mut(cx.view).set_selection(selection);
 }
 
@@ -509,6 +513,16 @@ mod tests {
         assert_eq!(harness.marked(), "t|wo\none\nthree");
         harness.keys("M-<down> M-<down>");
         assert_eq!(harness.marked(), "one\nthree\nt|wo");
+    }
+
+    #[test]
+    fn test_lines_selected_to_the_next_line_s_start_move_below_the_last_line() {
+        let mut harness = standard("|one\ntwo");
+        harness.keys("S-<down> M-<down>");
+        assert_eq!(harness.marked(), "two\none|");
+        let mut harness = standard("|\n");
+        harness.keys("C-a M-<down>");
+        assert_eq!(harness.marked(), "\n|", "the cursor stays inside the text");
     }
 
     #[test]
