@@ -136,8 +136,9 @@ pub struct Editor {
     edit_count: u64,
     /// The functions ex command names run.
     ex_commands: ExRegistry,
-    /// Whether the matches of the last search are painted.
-    highlight_search: bool,
+    /// The view the matches of the last search are painted in: the one that
+    /// searched last, never the others, though `n` in one paints them there.
+    highlight_view: Option<ViewId>,
     /// The chars of each view its document's highlighter last said were
     /// ready, with the highlight version of the document they were ready
     /// for.
@@ -347,7 +348,7 @@ impl Editor {
             documents: SlotMap::with_key(),
             edit_count: 0,
             ex_commands: ExRegistry::new(),
-            highlight_search: false,
+            highlight_view: None,
             highlighted: HashMap::new(),
             kill_ring: KillRing::default(),
             last_change: None,

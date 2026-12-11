@@ -388,7 +388,7 @@ pub(crate) fn run_line(cx: &mut CommandContext<'_>, line: &str) {
         Err(message) => return cx.editor.error(message),
     };
     if let Some(search) = parsed.searched {
-        cx.editor.set_last_search(search);
+        cx.editor.set_last_search(search, cx.view);
     }
     if parsed.name.is_empty() {
         if !parsed.args.trim().is_empty() {
@@ -432,7 +432,7 @@ fn exit(ex: &mut ExContext<'_>) {
 
 /// `:noh`: stops painting the last search's matches.
 fn nohlsearch(ex: &mut ExContext<'_>) {
-    ex.editor.set_highlight_search(false);
+    ex.editor.set_highlight_view(None);
 }
 
 /// `line` taken apart as the module documentation describes, its range

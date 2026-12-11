@@ -202,7 +202,10 @@ fn run_substitution(
             replaced: 0,
             substitution: substitution.clone(),
         };
-        editor.set_last_search(LastSearch::new(Direction::Forward, pattern.clone(), regex));
+        editor.set_last_search(
+            LastSearch::new(Direction::Forward, pattern.clone(), regex),
+            view,
+        );
         editor.set_last_substitution(Substitution {
             confirm: false,
             ..substitution
@@ -210,7 +213,10 @@ fn run_substitution(
         return ask_next(editor, view, query);
     }
     let edits = replacements(document, &regex, &substitution, lines);
-    editor.set_last_search(LastSearch::new(Direction::Forward, pattern.clone(), regex));
+    editor.set_last_search(
+        LastSearch::new(Direction::Forward, pattern.clone(), regex),
+        view,
+    );
     editor.set_last_substitution(substitution);
     let Some(last_edit) = edits.last() else {
         return editor.error(format!("Pattern not found: {pattern}"));

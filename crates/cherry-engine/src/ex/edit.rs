@@ -385,7 +385,7 @@ fn destination(ex: &mut ExContext<'_>) -> Option<usize> {
     let message = match parsed {
         Ok(Some(line)) if rest.trim().is_empty() => {
             if let Some(search) = searched {
-                ex.editor.set_last_search(search);
+                ex.editor.set_last_search(search, ex.view);
             }
             return Some(line);
         }

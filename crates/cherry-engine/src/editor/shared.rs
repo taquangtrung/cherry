@@ -131,9 +131,11 @@ impl Editor {
         &mut self.registers
     }
 
-    /// The last search, when its matches are to be painted.
-    pub(crate) fn highlighted_search(&self) -> Option<&LastSearch> {
-        self.last_search.as_ref().filter(|_| self.highlight_search)
+    /// The last search, when its matches are to be painted in `view`.
+    pub(crate) fn highlighted_search(&self, view: ViewId) -> Option<&LastSearch> {
+        self.last_search
+            .as_ref()
+            .filter(|_| self.highlight_view == Some(view))
     }
 
     /// The history of search prompts.
@@ -166,9 +168,10 @@ impl Editor {
         self.last_macro = Some(name);
     }
 
-    /// Sets whether the matches of the last search are painted.
-    pub(crate) fn set_highlight_search(&mut self, highlight: bool) {
-        self.highlight_search = highlight;
+    /// Sets the view the matches of the last search are painted in, or
+    /// paints them nowhere.
+    pub(crate) fn set_highlight_view(&mut self, view: Option<ViewId>) {
+        self.highlight_view = view;
     }
 
     /// `pattern` compiled under `case`, the last pattern compiled kept so
@@ -181,9 +184,10 @@ impl Editor {
         compile_cached(&mut self.compiled_pattern, pattern, case)
     }
 
-    /// Makes `search` the last search, its matches painted.
-    pub(crate) fn set_last_search(&mut self, search: LastSearch) {
+    /// Makes `search`, made in `view`, the last search, its matches painted
+    /// there.
+    pub(crate) fn set_last_search(&mut self, search: LastSearch, view: ViewId) {
         self.last_search = Some(search);
-        self.highlight_search = true;
+        self.highlight_view = Some(view);
     }
 }

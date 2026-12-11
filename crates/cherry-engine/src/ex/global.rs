@@ -259,7 +259,7 @@ fn run_global(ex: &mut ExContext<'_>, invert: bool) {
         })
         .collect();
     ex.editor
-        .set_last_search(LastSearch::new(Direction::Forward, pattern, regex));
+        .set_last_search(LastSearch::new(Direction::Forward, pattern, regex), ex.view);
     if command.is_empty() {
         let message = format!("{} matching lines", lines.len());
         return ex.editor.info(message);

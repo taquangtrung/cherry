@@ -379,7 +379,7 @@ fn jump(cx: &mut CommandContext<'_>, direction: Direction, count: Option<usize>,
         return abort(cx, message);
     }
     let (at, wrapped) = nth_match(&starts, direction, count, from);
-    cx.editor.set_highlight_search(true);
+    cx.editor.set_highlight_view(Some(cx.view));
     if wrapped {
         let message = match direction {
             Direction::Backward => WRAPPED_TO_BOTTOM,
@@ -490,7 +490,7 @@ pub(crate) fn count_matches(editor: &Editor, view: ViewId) -> Option<SearchCount
             Some(regex) => regex,
             None => return Some(SearchCount::default()),
         },
-        Some(_) | None => editor.highlighted_search()?.regex(),
+        Some(_) | None => editor.highlighted_search(view)?.regex(),
     };
     let document = editor.document_of(view);
     let text = document.to_string();
@@ -635,7 +635,7 @@ fn start_search(
         Err(message) => return abort(cx, message),
     };
     cx.editor
-        .set_last_search(LastSearch::new(direction, pattern, regex));
+        .set_last_search(LastSearch::new(direction, pattern, regex), cx.view);
     jump(cx, direction, count, from);
 }
 
@@ -827,6 +827,33 @@ mod tests {
         assert_eq!(surface.cell(0, 1).unwrap().style, Style::SearchMatch);
         render_prompt(&harness.editor, harness.view, &mut prompt);
         assert_eq!(prompt.row_text(0), "        ", "closed prompts paint blank");
+    }
+
+    #[test]
+    fn test_a_search_paints_only_in_the_view_that_made_it_until_another_repeats_it() {
+        let mut harness = Harness::new("|ab xab");
+        let document = harness.editor.view(harness.view).unwrap().document();
+        let second = harness.editor.new_view(document).unwrap();
+        for view in [harness.view, second] {
+            harness.editor.resize_view(view, 8, 1);
+        }
+        let first_cell = |editor: &Editor, view| {
+            let mut surface = Surface::new(0, 0);
+            render_view(editor, view, &mut surface);
+            surface.cell(0, 0).unwrap().style
+        };
+        harness.keys("/ ab <cr>");
+        assert_eq!(first_cell(&harness.editor, harness.view), Style::SearchMatch);
+        assert_ne!(first_cell(&harness.editor, second), Style::SearchMatch);
+        assert!(harness.editor.search_count(second).is_none(), "no count there");
+
+        harness.editor.run_command(second, "next_match", None).unwrap();
+        assert_eq!(first_cell(&harness.editor, second), Style::SearchMatch);
+        assert_ne!(
+            first_cell(&harness.editor, harness.view),
+            Style::SearchMatch,
+            "moved to the view that repeated it"
+        );
     }
 
     #[test]
