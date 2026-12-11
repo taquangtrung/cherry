@@ -50,7 +50,7 @@ pub(crate) const FOLD_MARKER: &str = " \u{22ef} ";
 // ========================================================================
 
 /// The folds of a view.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Folds {
     /// The folds, in the order they were made.
     folds: Vec<Fold>,

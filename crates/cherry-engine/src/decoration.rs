@@ -252,6 +252,10 @@ pub(crate) struct Decorations {
     inlays: Vec<Inlay>,
     /// The host's gutter lanes, left to right.
     lanes: Vec<GutterLane>,
+    /// Raised whenever what lays the text out changes (the conceals,
+    /// inlays, virtual lines, or lanes), and only then: a host sets them
+    /// again on every frame, and a count of rows is kept until it changes.
+    layout_revision: u64,
     /// Each owner's decorations, inlays, and signs.
     owners: BTreeMap<String, OwnedSet>,
 }
@@ -410,9 +414,17 @@ impl GutterLane {
 impl Decorations {
     /// Drops every conceal, decoration, inlay, and sign of `owner`.
     pub(crate) fn clear(&mut self, owner: &str) {
-        self.owners.remove(owner);
+        if self.owners.remove(owner).is_some() {
+            self.layout_revision += 1;
+        }
         self.merge_conceals();
         self.merge_inlays();
+    }
+
+    /// The revision of what lays the text out (see
+    /// [`Self::layout_revision`]'s field).
+    pub(crate) fn layout_revision(&self) -> u64 {
+        self.layout_revision
     }
 
     /// The conceals of `owner`, in the order given, as edits left them.
@@ -463,6 +475,7 @@ impl Decorations {
             inlay.offset = changes.map_position(inlay.offset, Assoc::Before);
         }
         self.merge_conceals();
+        self.layout_revision += 1;
     }
 
     /// Makes `conceals` the ones of `owner` in `document`, in place of any
@@ -477,9 +490,14 @@ impl Decorations {
                 a.min(b)..a.max(b)
             })
             .filter(|range| !range.is_empty())
-            .collect();
-        self.owners.entry(owner.to_string()).or_default().conceals = clamped;
+            .collect::<Vec<_>>();
+        let set = self.owners.entry(owner.to_string()).or_default();
+        if set.conceals == clamped {
+            return;
+        }
+        set.conceals = clamped;
         self.merge_conceals();
+        self.layout_revision += 1;
     }
 
     /// Makes `decorations` the ones of `owner` in `document`, in place of
@@ -535,9 +553,14 @@ impl Decorations {
                     .collect(),
                 ..inlay
             })
-            .collect();
-        self.owners.entry(owner.to_string()).or_default().inlays = one_line;
+            .collect::<Vec<_>>();
+        let set = self.owners.entry(owner.to_string()).or_default();
+        if set.inlays == one_line {
+            return;
+        }
+        set.inlays = one_line;
         self.merge_inlays();
+        self.layout_revision += 1;
     }
 
     /// Makes `signs` the ones of `owner` in `document`, in place of any it
@@ -663,11 +686,13 @@ impl Decorations {
                 highlight: line.highlight,
                 text: line.text.replace('\n', " "),
             })
-            .collect();
-        self.owners
-            .entry(owner.to_string())
-            .or_default()
-            .virtual_lines = anchored;
+            .collect::<Vec<_>>();
+        let set = self.owners.entry(owner.to_string()).or_default();
+        if set.virtual_lines == anchored {
+            return;
+        }
+        set.virtual_lines = anchored;
+        self.layout_revision += 1;
     }
 
     /// The virtual lines shown after line `line` of `document`, every
@@ -697,7 +722,10 @@ impl Decorations {
 
     /// Makes `lanes` the host's gutter lanes, left to right.
     pub(crate) fn set_lanes(&mut self, lanes: Vec<GutterLane>) {
-        self.lanes = lanes;
+        if self.lanes != lanes {
+            self.lanes = lanes;
+            self.layout_revision += 1;
+        }
     }
 
     /// The sign to show in `lane` (`None` for the sign column) by each of

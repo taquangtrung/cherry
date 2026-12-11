@@ -815,6 +815,61 @@ mod tests {
     }
 
     #[test]
+    fn test_kept_row_counts_follow_edits_conceals_and_the_revealing_cursor() {
+        let options = EditorOptions {
+            wrap: true,
+            ..EditorOptions::default()
+        };
+        // The rows of `editor`'s view as a view counting them afresh has them.
+        let afresh = |editor: &Editor, document, view: ViewId, conceals: &[ops::Range<usize>]| {
+            let mut fresh = Editor::new(options);
+            let text = editor.document(document).expect("the text").to_string();
+            let copy = fresh.open_document(&text);
+            let shown = fresh.new_view(copy).expect("a view");
+            fresh.resize_view(shown, 20, 4);
+            fresh.set_conceals(copy, "test", conceals.to_vec());
+            let cursor = editor.view(view).expect("the view").cursor();
+            fresh.set_cursor(shown, cursor);
+            fresh.view_rows(shown).expect("the view")
+        };
+        let mut editor = Editor::new(options);
+        let long = "y".repeat(60);
+        let text = format!("short\n{}\nshort\n{long}\nend\n", "x".repeat(60));
+        let document = editor.open_document(&text);
+        let view = editor.new_view(document).expect("a view");
+        editor.resize_view(view, 20, 4);
+        let first = editor.view_rows(view).expect("the view");
+        assert_eq!(first, afresh(&editor, document, view, &[]));
+        // Counted again once, and kept on.
+        assert_eq!(editor.view_rows(view), Some(first));
+
+        editor.apply_edits(view, vec![Edit {
+            range: 0..0,
+            text: format!("{long}\n"),
+        }]);
+        let edited = editor.view_rows(view).expect("the view");
+        assert!(edited.total > first.total, "an edit is counted: {edited:?}");
+        assert_eq!(edited, afresh(&editor, document, view, &[]));
+
+        // Most of the last long line, which the cursor is not on.
+        let now = editor.document(document).expect("the text").to_string();
+        let start = now.rfind(&long).expect("the long line");
+        let concealed: Vec<ops::Range<usize>> = std::iter::once(start..start + 50).collect();
+        editor.set_conceals(document, "test", concealed.clone());
+        let hidden = editor.view_rows(view).expect("the view");
+        assert!(hidden.total < edited.total, "a conceal is counted: {hidden:?}");
+        assert_eq!(hidden, afresh(&editor, document, view, &concealed));
+        editor.set_conceals(document, "test", concealed.clone());
+        assert_eq!(editor.view_rows(view), Some(hidden), "set again unchanged");
+
+        // The cursor's line shows what it conceals.
+        editor.set_cursor(view, start + 1);
+        let revealed = editor.view_rows(view).expect("the view");
+        assert!(revealed.total > hidden.total, "revealed: {revealed:?}");
+        assert_eq!(revealed, afresh(&editor, document, view, &concealed));
+    }
+
+    #[test]
     fn test_select_makes_a_visual_selection_and_an_empty_range_a_cursor() {
         let mut harness = Harness::new("|hello world");
         harness.editor.select(harness.view, 6..11);

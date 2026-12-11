@@ -38,8 +38,8 @@ impl Editor {
         let state = self.views.get(view)?;
         let options = self.layout_options(view);
         let document = &self.documents[state.document()].document;
-        let decorations = &self.documents[state.document()].decorations;
-        Some(state.rows_of(document, decorations, &options))
+        let open = &self.documents[state.document()];
+        Some(state.rows_of(document, &open.decorations, &options, open.changes.version()))
     }
 
     /// Scrolls `view` so screen row `row` of its text is at its top, or as

@@ -21,6 +21,7 @@
 //! belong to the view, not to the editor, so two views (or two editors
 //! embedded side by side) never share a mode or a pending key.
 
+use std::cell::RefCell;
 use std::mem;
 use std::ops;
 use std::time::Duration;
@@ -82,6 +83,36 @@ pub struct ViewRows {
     pub top: usize,
     /// The rows the whole text takes.
     pub total: usize,
+}
+
+/// How many screen rows a text's lines take, counted once and kept while
+/// what lays it out stays the same: counting lays out every line, and a
+/// scrollbar asks on every frame.
+#[derive(Clone, Debug)]
+struct RowCount {
+    /// The rows of the lines shown before each line, by line, then the
+    /// rows of the whole text.
+    before: Vec<usize>,
+    /// What the count was made for.
+    key: RowCountKey,
+    /// The rows each line takes, its concealed text hidden; none for a line
+    /// a fold hides.
+    rows: Vec<usize>,
+}
+
+/// What a [`RowCount`] was made for: everything that lays the text out but
+/// the line the cursor reveals, whose rows are counted again each time.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct RowCountKey {
+    cols: u16,
+    /// The decorations' [`Decorations::layout_revision`].
+    decorations: u64,
+    document: DocumentId,
+    folds: Folds,
+    options: EditorOptions,
+    preedit: Option<(usize, String)>,
+    /// The version of the text.
+    version: u64,
 }
 
 /// Where a view is scrolled to: the screen row at its top, and without
@@ -235,6 +266,8 @@ pub struct View {
     region_mark: Option<usize>,
     /// The runs of lines the view folds.
     folds: Folds,
+    /// The rows its text's lines take, as last counted (see [`RowCount`]).
+    row_count: RefCell<Option<RowCount>>,
     /// Whether an Escape was typed in the Emacs style, so the next key
     /// comes with Meta.
     escape_meta: bool,
@@ -734,6 +767,30 @@ impl<'a> TextArea<'a> {
 }
 
 // ========================================================================
+// RowCount Implementations
+// ========================================================================
+
+impl RowCount {
+    /// The rows of `lines` lines laid out in `area`, made for `key`.
+    fn of(area: &TextArea<'_>, lines: usize, key: RowCountKey) -> Self {
+        let mut before = vec![0; lines + 1];
+        let mut rows = vec![0; lines];
+        let (mut total, mut line) = (0, 0);
+        while line < lines {
+            let next = area.next_line(line).min(lines);
+            before[line] = total;
+            rows[line] = area.row_count(line);
+            total += rows[line];
+            // The lines a closed fold hides take none.
+            before[line + 1..next.max(line + 1)].fill(total);
+            line = next.max(line + 1);
+        }
+        before[lines] = total;
+        Self { before, key, rows }
+    }
+}
+
+// ========================================================================
 // View Implementations
 // ========================================================================
 
@@ -775,6 +832,7 @@ impl View {
             recording: None,
             region_mark: None,
             folds: Folds::default(),
+            row_count: RefCell::new(None),
             escape_meta: false,
             universal_argument: None,
             undo_step_command: None,
@@ -1615,6 +1673,7 @@ impl View {
         document: &Document,
         decorations: &Decorations,
         options: &EditorOptions,
+        version: u64,
     ) -> ViewRows {
         let shown = usize::from(self.rows);
         let lines = document.line_count();
@@ -1632,15 +1691,34 @@ impl View {
             self.preedit.as_deref(),
             &self.folds,
         );
-        let (mut top, mut total, mut line) = (self.scroll.row, 0, 0);
-        while line < lines {
-            let rows = area.row_count(line);
+        let key = RowCountKey {
+            cols: self.cols,
+            decorations: decorations.layout_revision(),
+            document: self.document,
+            folds: self.folds.clone(),
+            options: *options,
+            preedit: area.preedit.map(|(at, text)| (at, text.to_string())),
+            version,
+        };
+        let mut kept = self.row_count.borrow_mut();
+        let count = match kept.take() {
+            Some(count) if count.key == key => count,
+            _ => RowCount::of(&area.revealing(None), lines, key),
+        };
+        let mut top = self.scroll.row + count.before[self.scroll.line.min(lines)];
+        let mut total = count.before[lines];
+        // The cursor's line shows its concealed text: its rows are counted
+        // again, the one line laid out each time.
+        if let Some(line) = area.revealed
+            && let Some(&hidden) = count.rows.get(line).filter(|&&rows| rows > 0)
+        {
+            let shown_rows = area.row_count(line);
+            total = total + shown_rows - hidden;
             if line < self.scroll.line {
-                top += rows;
+                top = top + shown_rows - hidden;
             }
-            total += rows;
-            line = area.next_line(line);
         }
+        *kept = Some(count);
         ViewRows { shown, top, total }
     }
 
