@@ -7,7 +7,7 @@
 //! - Rust's names the grammar leaves unscoped, scoped by what stands around
 //!   them ([`words`]).
 //! - A Markdown task box, and the host's todo keywords in comments and in
-//!   Markdown's prose ([`todo`]).
+//!   Markdown's prose ([`todo`](mod@todo)).
 //! - Markdown's wiki links, highlights, callout labels, and front matter's
 //!   fences ([`markdown`]).
 //!

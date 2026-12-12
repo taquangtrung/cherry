@@ -6,7 +6,7 @@
 //!   [`Editor::set_conceals`](crate::Editor::set_conceals).
 //! - [`heading_numbers`] numbers a Markdown document's headings (`1.`,
 //!   `1.2.`), for a host to show where their hidden `#`s were.
-//! - [`outline`] gives the outline of a document in one of the [`Format`]s
+//! - [`outline()`] gives the outline of a document in one of the [`Format`]s
 //!   an outline is written for: Markdown headings, INI and TOML sections,
 //!   YAML and JSON keys, LaTeX sections, and KDL nodes.
 //! - [`register_markdown_commands`] adds commands for writing Markdown:

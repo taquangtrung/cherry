@@ -10,7 +10,7 @@
 //! renders. A highlighter that colors a line from the state the line
 //! before left, as TextMate grammars do, must scan from the top to reach
 //! the lines in sight; it does that work in [`Highlighter::prepare`], a
-//! budget of lines at a time, as the editor's [`Editor::tick`] asks, and
+//! budget of lines at a time, as the editor's [`Editor::tick`](crate::Editor::tick) asks, and
 //! says when it is done, so a long file colors over a few frames instead
 //! of stalling one. Each span names a [`HighlightId`], an id the
 //! highlighter chooses (the `syntax` module numbers its highlight

@@ -29,8 +29,9 @@
 //!
 //! A host registers commands of its own with [`Editor::register_command`]
 //! and binds keys to them with [`Editor::bind`]; a command runs with a
-//! [`CommandContext`] (the editor, the view, the count), as the built-in
-//! commands do, and acts through the editor: [`Editor::apply_edits`],
+//! [`CommandContext`](crate::command::CommandContext) (the editor, the
+//! view, the count), as the built-in commands do, and acts through the
+//! editor: [`Editor::apply_edits`],
 //! [`Editor::set_cursor`], [`Editor::error`], [`Editor::request`].
 //! [`Editor::override_keys`] applies a user's rebinding of any command.
 

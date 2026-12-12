@@ -29,7 +29,9 @@
 //!
 //! With [`EditorOptions::auto_complete`](crate::EditorOptions::auto_complete),
 //! typing in Insert mode opens the menu by itself, none of its matches
-//! typed, once [`AUTO_MIN_CHARS`] word characters are before the cursor or
+//! typed, once
+//! [`auto_complete_min_chars`](crate::EditorOptions::auto_complete_min_chars)
+//! word characters are before the cursor or
 //! the char typed is one of a provider's
 //! [`trigger_characters`](CompletionProvider::trigger_characters) (`.`
 //! after a value): the providers' matches, then the words of the open

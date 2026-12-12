@@ -1,5 +1,5 @@
 //! Ex commands over whole lines, each one undo step (see
-//! [`super::ex`] for ranges):
+//! [`crate::ex`] for ranges):
 //!
 //! - `:d [x] [count]` (`:delete`) deletes the range's lines into register
 //!   `x` (the unnamed one when left out), `:y [x] [count]` (`:yank`)
