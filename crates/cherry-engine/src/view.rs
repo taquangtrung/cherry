@@ -1071,7 +1071,10 @@ impl View {
     /// Whether the occurrences of the word at the cursor are lit: at once
     /// with no `delay`, else once the cursor has rested `delay` where it is.
     pub(crate) fn lights_occurrences(&self, delay: Duration) -> bool {
-        delay.is_zero() || self.rest.is_some_and(|rest| rest.lit && rest.cursor == self.cursor())
+        delay.is_zero()
+            || self
+                .rest
+                .is_some_and(|rest| rest.lit && rest.cursor == self.cursor())
     }
 
     /// When [`View::settle_rest`] is next due with `delay`: at once (the
@@ -1094,7 +1097,11 @@ impl View {
         let cursor = self.cursor();
         let rest = match self.rest {
             Some(rest) if rest.cursor == cursor => rest,
-            _ => CursorRest { cursor, lit: false, since: now },
+            _ => CursorRest {
+                cursor,
+                lit: false,
+                since: now,
+            },
         };
         let lit = rest.lit || rest.since + delay <= now;
         self.rest = Some(CursorRest { lit, ..rest });

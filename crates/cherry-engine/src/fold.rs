@@ -591,19 +591,28 @@ mod tests {
     fn test_next_and_previous_fold_go_to_a_fold_s_first_line() {
         let mut harness = Harness::new("|a\n  b\nc\n  d\ne\n  f");
         let document = harness.editor.view(harness.view).expect("open").document();
-        harness
-            .editor
-            .set_fold_ranges(document, vec![1..=2, 4..=5]);
+        harness.editor.set_fold_ranges(document, vec![1..=2, 4..=5]);
         harness.keys("j j V j z f");
         let view = harness.view;
         let run = |harness: &mut Harness, id: &str| {
-            harness.editor.run_command(view, id, None).expect("a command");
+            harness
+                .editor
+                .run_command(view, id, None)
+                .expect("a command");
         };
         harness.keys("g g");
         run(&mut harness, "next_fold");
-        assert_eq!(harness.marked(), "a\n  |b\nc\n  d\ne\n  f", "the host's range");
+        assert_eq!(
+            harness.marked(),
+            "a\n  |b\nc\n  d\ne\n  f",
+            "the host's range"
+        );
         run(&mut harness, "next_fold");
-        assert_eq!(harness.marked(), "a\n  b\n|c\n  d\ne\n  f", "the view's fold");
+        assert_eq!(
+            harness.marked(),
+            "a\n  b\n|c\n  d\ne\n  f",
+            "the view's fold"
+        );
         run(&mut harness, "next_fold");
         run(&mut harness, "prev_fold");
         assert_eq!(harness.marked(), "a\n  b\n|c\n  d\ne\n  f");

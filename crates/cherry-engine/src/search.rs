@@ -843,11 +843,20 @@ mod tests {
             surface.cell(0, 0).unwrap().style
         };
         harness.keys("/ ab <cr>");
-        assert_eq!(first_cell(&harness.editor, harness.view), Style::SearchMatch);
+        assert_eq!(
+            first_cell(&harness.editor, harness.view),
+            Style::SearchMatch
+        );
         assert_ne!(first_cell(&harness.editor, second), Style::SearchMatch);
-        assert!(harness.editor.search_count(second).is_none(), "no count there");
+        assert!(
+            harness.editor.search_count(second).is_none(),
+            "no count there"
+        );
 
-        harness.editor.run_command(second, "next_match", None).unwrap();
+        harness
+            .editor
+            .run_command(second, "next_match", None)
+            .unwrap();
         assert_eq!(first_cell(&harness.editor, second), Style::SearchMatch);
         assert_ne!(
             first_cell(&harness.editor, harness.view),

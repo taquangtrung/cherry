@@ -451,7 +451,10 @@ pub(crate) fn accept_completion(cx: &mut CommandContext<'_>) {
     if completion.typing && completion.selected.is_some() {
         return;
     }
-    if let Some(item) = completion.highlighted().map(|index| &completion.items[index]) {
+    if let Some(item) = completion
+        .highlighted()
+        .map(|index| &completion.items[index])
+    {
         let cursor = cx.editor.view_ref(cx.view).cursor();
         type_item(cx.editor, cx.view, completion.anchor, cursor, item);
     }

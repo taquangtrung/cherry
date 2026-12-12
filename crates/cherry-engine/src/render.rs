@@ -524,7 +524,8 @@ pub fn render_view(editor: &Editor, view: ViewId, surface: &mut Surface) -> Opti
         decorations: Some(editor.decorations_of(view.document())),
         highlighter: editor.highlighter(view.document()),
         phrases: editor.phrases_of(view.document()).lit(),
-        search: typed_pattern(view).or_else(|| editor.highlighted_search(id).map(LastSearch::regex)),
+        search: typed_pattern(view)
+            .or_else(|| editor.highlighted_search(id).map(LastSearch::regex)),
     };
     let options = editor.layout_options(id);
     paint_view(document, view, &options, shape, overlays, surface)
@@ -1356,7 +1357,10 @@ mod tests {
             render_view(&harness.editor, harness.view, &mut surface);
             layered(&surface, 0, Layers::OCCURRENCE)
         };
-        let now = harness.editor.deadline().expect("the cursor is not seen yet");
+        let now = harness
+            .editor
+            .deadline()
+            .expect("the cursor is not seen yet");
         assert!(!harness.editor.tick(now), "seen, not yet rested");
         assert!(lit(&harness).is_empty());
         let due = harness.editor.deadline().expect("due once rested");

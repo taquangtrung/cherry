@@ -378,8 +378,17 @@ mod tests {
         harness.keys("<left> <left>");
         assert_eq!(harness.marked(), "a|b\ncd");
         harness.keys("S-<right> S-<right>");
-        let selection = harness.editor.view(harness.view).unwrap().selection().primary();
-        assert_eq!((selection.start(), selection.end()), (1, 3), "over the line break");
+        let selection = harness
+            .editor
+            .view(harness.view)
+            .unwrap()
+            .selection()
+            .primary();
+        assert_eq!(
+            (selection.start(), selection.end()),
+            (1, 3),
+            "over the line break"
+        );
     }
 
     #[test]

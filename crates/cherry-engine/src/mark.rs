@@ -187,7 +187,12 @@ impl ChangeList {
 impl JumpList {
     /// Goes `count` places back from `current`, remembering `current`
     /// first when at the newest end; `None` when there are not that many.
-    pub(crate) fn back(&mut self, document: &Document, current: usize, count: usize) -> Option<usize> {
+    pub(crate) fn back(
+        &mut self,
+        document: &Document,
+        current: usize,
+        count: usize,
+    ) -> Option<usize> {
         if self.index >= self.entries.len() {
             self.insert(document, current);
             self.index = self.entries.len() - 1;

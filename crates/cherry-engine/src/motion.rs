@@ -276,7 +276,8 @@ pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
 /// line's ends: where [`EditorOptions::line_crossing_char_motions`] says, and never after
 /// an operator.
 pub(crate) fn crosses_lines(editor: &Editor, view: ViewId) -> bool {
-    editor.options().line_crossing_char_motions && editor.view_ref(view).mode() != Mode::OperatorPending
+    editor.options().line_crossing_char_motions
+        && editor.view_ref(view).mode() != Mode::OperatorPending
 }
 
 /// `k`: moves the cursor up a line per count, aiming for the goal

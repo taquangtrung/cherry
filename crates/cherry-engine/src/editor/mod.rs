@@ -845,10 +845,13 @@ mod tests {
         // Counted again once, and kept on.
         assert_eq!(editor.view_rows(view), Some(first));
 
-        editor.apply_edits(view, vec![Edit {
-            range: 0..0,
-            text: format!("{long}\n"),
-        }]);
+        editor.apply_edits(
+            view,
+            vec![Edit {
+                range: 0..0,
+                text: format!("{long}\n"),
+            }],
+        );
         let edited = editor.view_rows(view).expect("the view");
         assert!(edited.total > first.total, "an edit is counted: {edited:?}");
         assert_eq!(edited, afresh(&editor, document, view, &[]));
@@ -859,7 +862,10 @@ mod tests {
         let concealed: Vec<ops::Range<usize>> = std::iter::once(start..start + 50).collect();
         editor.set_conceals(document, "test", concealed.clone());
         let hidden = editor.view_rows(view).expect("the view");
-        assert!(hidden.total < edited.total, "a conceal is counted: {hidden:?}");
+        assert!(
+            hidden.total < edited.total,
+            "a conceal is counted: {hidden:?}"
+        );
         assert_eq!(hidden, afresh(&editor, document, view, &concealed));
         editor.set_conceals(document, "test", concealed.clone());
         assert_eq!(editor.view_rows(view), Some(hidden), "set again unchanged");

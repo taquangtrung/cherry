@@ -481,7 +481,12 @@ impl Decorations {
     /// Makes `conceals` the ones of `owner` in `document`, in place of any
     /// it had; ranges are clamped to the text and turned forward, and an
     /// empty one is dropped.
-    pub(crate) fn set_conceals(&mut self, document: &Document, owner: &str, conceals: Vec<Range<usize>>) {
+    pub(crate) fn set_conceals(
+        &mut self,
+        document: &Document,
+        owner: &str,
+        conceals: Vec<Range<usize>>,
+    ) {
         let len = document.len_chars();
         let clamped = conceals
             .into_iter()
@@ -677,7 +682,12 @@ impl Decorations {
 
     /// Makes `lines` the virtual lines of `owner` in `document`, in place
     /// of any it had; one after a line past the end shows after the last.
-    pub(crate) fn set_virtual_lines(&mut self, document: &Document, owner: &str, lines: Vec<VirtualLine>) {
+    pub(crate) fn set_virtual_lines(
+        &mut self,
+        document: &Document,
+        owner: &str,
+        lines: Vec<VirtualLine>,
+    ) {
         let last_line = last_line(document);
         let anchored = lines
             .into_iter()
