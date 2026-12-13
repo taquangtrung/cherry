@@ -1,7 +1,7 @@
 [package]
 name = "cherry"
 description = "Cherry Editor, an embeddable text editor: the Vim grammar where you navigate and Emacs editing where you type, or strict Vim, Emacs, or desktop keys; ready-made on the misty GUI framework, or painted by any toolkit."
-version = "0.0.2"
+version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true

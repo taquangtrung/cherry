@@ -619,7 +619,7 @@ dependencies = [
 
 [[package]]
 name = "cherry-engine"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "criterion",
  "crossterm",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "cherry-misty"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cherry-engine",
  "misty",
