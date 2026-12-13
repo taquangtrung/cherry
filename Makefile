@@ -26,12 +26,16 @@ check:
 	$(MAKE) lint
 
 # Lints and tests the crate with no features, then with each feature alone.
+# The random-key fuzz tests, most of the suite's run time, are skipped here:
+# `make test` runs them once with every feature on, which covers the most code.
+FEATURE_TEST_ARGS := -- --skip random_keys
+
 features:
 	cargo clippy -p cherry-engine --all-targets --no-default-features -- -D warnings
-	cargo test -p cherry-engine --no-default-features
+	cargo test -p cherry-engine --no-default-features $(FEATURE_TEST_ARGS)
 	for feature in $(FEATURES); do \
 		cargo clippy -p cherry-engine --all-targets --no-default-features --features $$feature -- -D warnings \
-			&& cargo test -p cherry-engine --no-default-features --features $$feature \
+			&& cargo test -p cherry-engine --no-default-features --features $$feature $(FEATURE_TEST_ARGS) \
 			|| exit 1; \
 	done
 
@@ -63,24 +67,35 @@ doc:
 # Everything CI checks, in one run: a pass here is a pass there.
 ci: check test features doc
 
-# What both `pre-publish` and `publish` check first: no uncommitted changes,
-# a version not tagged yet, and everything CI checks.
+# Where `pre-publish` records the commit it passed on. The tree must be clean
+# to get there, so the commit names exactly what was checked.
+PRE_PUBLISH_PASSED := target/pre-publish-passed
+
+# What both `pre-publish` and `publish` check first: no uncommitted changes
+# and a version not tagged yet.
 publish-checks:
 	@test -z "$$(git status --porcelain)" || { echo "Commit or stash your changes first."; exit 1; }
 	@! git rev-parse -q --verify "refs/tags/cherry-engine-v$(VERSION)" >/dev/null || { echo "Tag cherry-engine-v$(VERSION) exists: bump the version first."; exit 1; }
-	$(MAKE) ci
 
-# Everything short of publishing: the checks, then the engine packaged and
-# built as crates.io would, without uploading.
+# Everything short of publishing: everything CI checks, then the engine
+# packaged and built as crates.io would, without uploading.
 pre-publish: publish-checks
+	$(MAKE) ci
 	cargo publish -p cherry-engine --dry-run
+	git rev-parse HEAD > $(PRE_PUBLISH_PASSED)
 	@echo "Dry run passed: cherry-engine $(VERSION) is ready to publish; nothing was uploaded."
 
 # Publishes the committed engine to crates.io and tags the release, after
-# the checks and a yes. `cargo publish` packages and verifies the crate
+# the checks and a yes. The checks are skipped when `pre-publish` already
+# passed on this commit. `cargo publish` packages and verifies the crate
 # itself before uploading. A published version can be yanked but never
 # deleted.
 publish: publish-checks
+	@if [ "$$(cat $(PRE_PUBLISH_PASSED) 2>/dev/null)" = "$$(git rev-parse HEAD)" ]; then \
+		echo "pre-publish passed on this commit: skipping the checks."; \
+	else \
+		$(MAKE) ci; \
+	fi
 	@read -p "Publish cherry-engine $(VERSION) to crates.io? [y/N] " answer && [ "$$answer" = y ]
 	cargo publish -p cherry-engine
 	git tag -a "cherry-engine-v$(VERSION)" -m "cherry-engine $(VERSION)"
