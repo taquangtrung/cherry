@@ -1984,11 +1984,11 @@ pub(super) const MOTION_BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "go_to_first_line",
-        keys: &["g g"],
+        keys: &["g g", "C-<home>", "M-<"],
     },
     Binding {
         id: "go_to_last_line",
-        keys: &["G"],
+        keys: &["G", "C-<end>", "M->"],
     },
     Binding {
         id: "go_to_mark",

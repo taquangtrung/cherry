@@ -760,6 +760,15 @@ mod tests {
     }
 
     #[test]
+    fn test_ctrl_home_and_end_and_emacs_ends_go_to_the_first_and_last_line() {
+        assert_keys("a\n  b\nc|", "C-<home>", "|a\n  b\nc");
+        assert_keys("|a\n  b\nc", "C-<end>", "a\n  b\n|c");
+        assert_keys("a\n  b\nc|", "M-<", "|a\n  b\nc");
+        assert_keys("|a\n  b\nc", "M->", "a\n  b\n|c");
+        assert_keys("a\n  b\nc|", "v C-<home> d", "|");
+    }
+
+    #[test]
     fn test_big_word_motions_take_runs_of_non_blanks() {
         assert_keys("|foo.bar baz", "W", "foo.bar |baz");
         assert_keys("|a.b c.d e", "2W", "a.b c.d |e");
