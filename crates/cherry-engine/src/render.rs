@@ -85,6 +85,8 @@ struct Overlays<'a> {
 struct Lit<'a> {
     /// The bracket at the cursor and the one matching it, as offsets.
     brackets: Option<(usize, usize)>,
+    /// The match the cursor is on, as `(start, end)`, if any.
+    current: Option<(usize, usize)>,
     /// The decorations touching the chars in sight.
     decorated: Vec<&'a Decoration>,
     /// The char ranges matching the search pattern, as `(start, end)`.
@@ -132,6 +134,8 @@ struct Painter<'a> {
     phrases: &'a [(usize, usize, u8)],
     /// The char ranges matching the search pattern, as `(start, end)`.
     matched: &'a [(usize, usize)],
+    /// The match the cursor is on, as `(start, end)`, if any.
+    current: Option<(usize, usize)>,
     /// The cell column of the text at the left edge.
     scroll_column: usize,
     /// The selected char ranges, as `(start, end)` offsets.
@@ -172,6 +176,11 @@ impl<'a> Lit<'a> {
         let matched = overlays.search.map_or_else(Vec::new, |regex| {
             visible_matches(document, regex, scroll.line, rows)
         });
+        let cursor = view.cursor();
+        let current = matched
+            .iter()
+            .find(|(start, end)| (*start..*end).contains(&cursor))
+            .copied();
         let phrases: Vec<(usize, usize, u8)> = overlays
             .phrases
             .iter()
@@ -242,6 +251,7 @@ impl<'a> Lit<'a> {
         Self {
             brackets,
             changes,
+            current,
             decorated,
             matched,
             occurrences,
@@ -305,6 +315,11 @@ impl Painter<'_> {
         }
         let style = if covers(self.selected) {
             Style::Selection
+        } else if self
+            .current
+            .is_some_and(|(start, end)| (start..end).contains(&offset))
+        {
+            Style::SearchCurrent
         } else if covers(self.matched) {
             Style::SearchMatch
         } else if self
@@ -668,6 +683,7 @@ fn paint_view(
             line_start: start_of_line(document, line),
             lit: &lit.occurrences,
             matched: &lit.matched,
+            current: lit.current,
             phrases: &lit.phrases,
             scroll_column: scroll.column,
             selected: &lit.selected,

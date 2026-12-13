@@ -1914,11 +1914,14 @@ mod tests {
             let key = cherry_engine::keys::parse_key(spec).expect("a valid key");
             editor.handle_key(view, key, clock::now());
         }
+        // The search wraps onto its only match, which the cursor is on.
         let cells = cells_of(&mut editor, view, &theme);
-        assert_eq!(
-            foreground(&cells, 0),
-            Some(CellColor::Rgb(theme.background)),
-            "dark text on the match color"
+        let cell = cells.cell(0, 0).expect("a cell").style;
+        assert_eq!(cell.background, CellColor::Rgb(theme.search_current));
+        assert_ne!(
+            cell.foreground,
+            CellColor::Rgb(keyword),
+            "the current match's own text color"
         );
     }
 

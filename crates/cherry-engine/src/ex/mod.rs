@@ -691,8 +691,9 @@ mod tests {
         assert_eq!(first_style(&harness, &mut surface), Style::SearchMatch);
         harness.keys(": noh <cr>");
         assert_eq!(first_style(&harness, &mut surface), Style::CursorLine);
+        // `n` wraps back onto the first match, which the cursor is now on.
         harness.keys("n");
-        assert_eq!(first_style(&harness, &mut surface), Style::SearchMatch);
+        assert_eq!(first_style(&harness, &mut surface), Style::SearchCurrent);
     }
 
     #[test]

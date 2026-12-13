@@ -126,6 +126,9 @@ pub enum Style {
     /// number, counting up as phrases are lit and wrapping, for the host
     /// to give each its own color.
     Phrase(u8),
+    /// The match of the last search pattern the cursor is on, the one
+    /// `n` and `N` step from; hosts set it apart from the others.
+    SearchCurrent,
     /// Text matching the last search pattern.
     SearchMatch,
     /// Selected text.

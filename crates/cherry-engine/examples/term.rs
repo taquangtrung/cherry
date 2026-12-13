@@ -94,6 +94,7 @@ const LINE_NUMBER_FOREGROUND: Color = Color::DarkGrey;
 const MATCHING_BRACKET_BACKGROUND: Color = Color::AnsiValue(239);
 
 /// The background of text matching the last search.
+const SEARCH_CURRENT_BACKGROUND: Color = Color::AnsiValue(25);
 const SEARCH_MATCH_BACKGROUND: Color = Color::AnsiValue(94);
 
 /// The background of the cell an extra cursor is on.
@@ -707,6 +708,7 @@ fn queue_cell_style(out: &mut Stdout, cell: &Cell) -> io::Result<()> {
         Style::Inlay => (INLAY_FOREGROUND, Color::Reset),
         Style::LineNumber => (LINE_NUMBER_FOREGROUND, Color::Reset),
         Style::MatchingBracket => (Color::Reset, MATCHING_BRACKET_BACKGROUND),
+        Style::SearchCurrent => (Color::Reset, SEARCH_CURRENT_BACKGROUND),
         Style::SearchMatch => (Color::Reset, SEARCH_MATCH_BACKGROUND),
         Style::Selection => (Color::Reset, SELECTION_BACKGROUND),
         Style::Sign(kind) => (kind_color(kind), Color::Reset),

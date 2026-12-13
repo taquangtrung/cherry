@@ -823,7 +823,9 @@ mod tests {
             .map(|column| surface.cell(column, 0).unwrap().style)
             .collect();
         let (hit, line) = (Style::SearchMatch, Style::CursorLine);
-        assert_eq!(styles, [hit, hit, line, line, hit, hit, line]);
+        // The match the search moved the cursor to stands apart.
+        let here = Style::SearchCurrent;
+        assert_eq!(styles, [hit, hit, line, line, here, here, line]);
         assert_eq!(surface.cell(0, 1).unwrap().style, Style::SearchMatch);
         render_prompt(&harness.editor, harness.view, &mut prompt);
         assert_eq!(prompt.row_text(0), "        ", "closed prompts paint blank");

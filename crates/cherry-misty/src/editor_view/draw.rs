@@ -839,6 +839,15 @@ pub(super) fn occurrence_color(theme: &Theme) -> Rgb {
     theme.muted
 }
 
+/// Whichever of `theme`'s foreground and background reads better over
+/// `fill`, for text on a color the theme chose without knowing which.
+fn text_on(fill: Rgb, theme: &Theme) -> Rgb {
+    match fill.contrast(theme.background) >= fill.contrast(theme.foreground) {
+        true => theme.background,
+        false => theme.foreground,
+    }
+}
+
 /// The color decorations and signs of `kind` are drawn in under `theme`:
 /// errors in the danger color, warnings in the warning color, information
 /// and highlights in the accent color, hints and plain underlines muted.
@@ -920,6 +929,13 @@ fn style_of(style: cherry_engine::Style, theme: &Theme) -> misty::grid::CellStyl
                 theme.palette.colors[PHRASE_COLORS[usize::from(number) % PHRASE_COLORS.len()]],
             ),
             foreground: CellColor::Rgb(theme.background),
+            ..misty::grid::CellStyle::default()
+        },
+        // The match the cursor is on stands out from the rest in a color of
+        // its own, its text whichever of the theme's two reads on it.
+        cherry_engine::Style::SearchCurrent => misty::grid::CellStyle {
+            background: CellColor::Rgb(theme.search_current),
+            foreground: CellColor::Rgb(text_on(theme.search_current, theme)),
             ..misty::grid::CellStyle::default()
         },
         // Unlike a selection, a match stands out wherever it is: dark text
