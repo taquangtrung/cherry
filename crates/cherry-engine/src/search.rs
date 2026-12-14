@@ -103,6 +103,16 @@ pub(crate) enum CaseRule {
     Smart,
 }
 
+/// The search a view shows, for a host's status bar (`/pattern`); see
+/// [`Editor::shown_search`].
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ShownSearch {
+    /// Whether it goes toward the start of the document, as `?` does.
+    pub is_backward: bool,
+    /// The pattern as typed.
+    pub pattern: String,
+}
+
 /// How many matches of a search pattern a document has, and which the
 /// cursor is at, for a host's status bar (`3/17`); see
 /// [`Editor::search_count`].
@@ -471,6 +481,33 @@ pub(crate) fn follow_prompt(editor: &mut Editor, view: ViewId) {
             editor.view_mut(view).set_scroll(origin.1);
         }
     }
+}
+
+/// The pattern being typed in a search prompt of `view`, else the last
+/// search while its matches are painted; see [`Editor::shown_search`].
+pub(crate) fn shown_search(editor: &Editor, view: ViewId) -> Option<ShownSearch> {
+    let typed = editor
+        .view_ref(view)
+        .prompt()
+        .and_then(|prompt| match prompt.kind() {
+            PromptKind::Command
+            | PromptKind::ExtendedCommand
+            | PromptKind::ReplaceFrom
+            | PromptKind::ReplaceTo => None,
+            PromptKind::SearchBackward => Some((prompt.text(), true)),
+            PromptKind::SearchForward => Some((prompt.text(), false)),
+        });
+    let (pattern, is_backward) = match typed {
+        Some(typed) => typed,
+        None => {
+            let last = editor.highlighted_search(view)?;
+            (last.pattern.clone(), last.direction == Direction::Backward)
+        }
+    };
+    Some(ShownSearch {
+        is_backward,
+        pattern,
+    })
 }
 
 /// How many matches of the pattern being typed in a search prompt of
@@ -975,5 +1012,27 @@ mod tests {
         assert_eq!(count(&harness), Some((0, 0)), "bx matches nothing");
         harness.keys("<esc> : n o h <cr>");
         assert_eq!(count(&harness), None, "hidden matches are not counted");
+    }
+
+    #[test]
+    fn test_the_shown_search_is_the_one_typed_else_the_one_painted() {
+        let mut harness = Harness::new("|ab ab ab");
+        let shown = |harness: &Harness| {
+            let shown = harness.editor.shown_search(harness.view)?;
+            Some((shown.pattern, shown.is_backward))
+        };
+        assert_eq!(shown(&harness), None, "nothing searched yet");
+        harness.keys("? a");
+        assert_eq!(shown(&harness), Some(("a".into(), true)), "as it is typed");
+        harness.keys("b <cr>");
+        assert_eq!(shown(&harness), Some(("ab".into(), true)), "painted");
+        harness.editor.hide_search();
+        assert_eq!(shown(&harness), None, "hidden, as :noh hides it");
+        harness.keys("n");
+        assert_eq!(
+            shown(&harness),
+            Some(("ab".into(), true)),
+            "n shows it again"
+        );
     }
 }

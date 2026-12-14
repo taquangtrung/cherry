@@ -8,7 +8,7 @@ use crate::phrase::Phrases;
 use crate::prompt::PromptHistory;
 use crate::register::{ReadOnlyRegister, RegisterKind, RegisterText, Registers};
 use crate::repeat::RecordedChange;
-use crate::search::{self, CaseRule, LastSearch, SearchCount, compile_cached};
+use crate::search::{self, CaseRule, LastSearch, SearchCount, ShownSearch, compile_cached};
 use crate::substitute::Substitution;
 use regex::Regex;
 
@@ -29,6 +29,21 @@ impl Editor {
     pub fn search_count(&self, view: ViewId) -> Option<SearchCount> {
         self.views.get(view)?;
         search::count_matches(self, view)
+    }
+
+    /// The search `view` shows, for a host's status bar: the pattern being
+    /// typed in a search prompt, else the last search while its matches are
+    /// painted, the same one [`Editor::search_count`] counts. `None` when
+    /// there is neither, as after `:noh`, or for a view the editor lacks.
+    pub fn shown_search(&self, view: ViewId) -> Option<ShownSearch> {
+        self.views.get(view)?;
+        search::shown_search(self, view)
+    }
+
+    /// Stops painting the last search's matches, as `:noh` does, keeping
+    /// the search for `n` and `N` to repeat.
+    pub fn hide_search(&mut self) {
+        self.set_highlight_view(None);
     }
 
     /// The history of the ex command line.

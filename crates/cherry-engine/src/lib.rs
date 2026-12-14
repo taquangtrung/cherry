@@ -233,7 +233,7 @@ pub use request::{
     CancelRequest, CommandRequest, HostRequest, NoticeLevel, NoticeRequest, OpenRequest,
     QuitRequest, ReadIntoRequest, SaveRequest, SubmitRequest,
 };
-pub use search::SearchCount;
+pub use search::{SearchCount, ShownSearch};
 pub use selection::{Range, Selection};
 pub use transaction::{Assoc, ChangeError, ChangeSet, Edit, LengthMismatch, Unordered};
 pub use view::{Mode, ScrollOffset, View, ViewRows};
