@@ -1280,6 +1280,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
 /// adds its own keys to.
 pub(super) const INSERT_BINDINGS: &[Binding] = &[
     Binding {
+        id: "select_paragraph",
+        keys: &["M-i"],
+    },
+    Binding {
         id: "exit_insert",
         keys: &["<esc>"],
     },
@@ -2611,6 +2615,10 @@ pub(super) const TEXT_OBJECT_BINDINGS: &[Binding] = &[
 /// The bindings of the visual modes, besides the motions.
 pub(super) const VISUAL_BINDINGS: &[Binding] = &[
     Binding {
+        id: "select_paragraph",
+        keys: &["M-i"],
+    },
+    Binding {
         id: "change_operator",
         keys: &["c", "s"],
     },
@@ -2787,6 +2795,10 @@ pub(super) const OPERATOR_PENDING_BINDINGS: &[Binding] = &[
 
 /// The bindings of Normal mode, besides the motions.
 pub(super) const NORMAL_BINDINGS: &[Binding] = &[
+    Binding {
+        id: "select_paragraph",
+        keys: &["M-i"],
+    },
     Binding {
         id: "step_back_in_time",
         keys: &["g -"],

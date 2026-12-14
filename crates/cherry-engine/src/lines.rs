@@ -89,8 +89,17 @@ pub(crate) fn wrap_or_join_paragraph(cx: &mut CommandContext<'_>) {
 /// as `Vip` does; nothing on a blank line.
 pub(crate) fn select_paragraph(cx: &mut CommandContext<'_>) {
     let document = cx.editor.document_of(cx.view);
-    let line = line_of(document, cx.editor.view_ref(cx.view).cursor());
-    let Some((first, last)) = paragraph(document, line) else {
+    let view = cx.editor.view_ref(cx.view);
+    let line = line_of(document, view.cursor());
+    // Again while its lines are selected, the next paragraph joins them.
+    if view.mode() == Mode::VisualLine {
+        if let Some((_, last)) = paragraph_from(document, line + 1) {
+            let head = start_of_line(document, last);
+            cx.editor.set_cursor(cx.view, head);
+        }
+        return;
+    }
+    let Some((first, last)) = paragraph_from(document, line) else {
         return;
     };
     let (anchor, head) = (
@@ -140,6 +149,13 @@ fn target_lines(cx: &CommandContext<'_>) -> (usize, usize) {
     (0, last - usize::from(empty_last))
 }
 
+/// The first and last lines of the paragraph holding `line`, or on a blank
+/// line the next one; `None` when only blank lines follow.
+fn paragraph_from(document: &Document, line: usize) -> Option<(usize, usize)> {
+    let next = (line..=last_line(document)).find(|line| !is_blank_line(document, *line))?;
+    paragraph(document, next)
+}
+
 /// The first and last lines of the paragraph holding `line`: the run of
 /// lines that are not blank around it; `None` when `line` is blank.
 fn paragraph(document: &Document, line: usize) -> Option<(usize, usize)> {
@@ -175,6 +191,7 @@ fn compare(a: &str, b: &str) -> Ordering {
 mod tests {
     use crate::EditorOptions;
     use crate::testing::Harness;
+    use crate::view::Mode;
 
     /// Runs the command `id` in `harness`.
     fn run(harness: &mut Harness, id: &str) {
@@ -244,5 +261,32 @@ mod tests {
         run(&mut harness, "select_paragraph");
         harness.keys("d");
         assert_eq!(harness.marked().replace('|', ""), "one\n\n\nfive\n");
+    }
+
+    #[test]
+    fn test_m_i_selects_a_paragraph_and_again_adds_the_next() {
+        let text = "one\n\ntwo\nthr|ee\n\nfour\nfive\n\nsix\n";
+        let mut harness = Harness::new(text);
+        harness.keys("M-i d");
+        assert_eq!(
+            harness.marked().replace('|', ""),
+            "one\n\n\nfour\nfive\n\nsix\n"
+        );
+        let mut harness = Harness::new(text);
+        harness.keys("M-i M-i d");
+        assert_eq!(
+            harness.marked().replace('|', ""),
+            "one\n\n\nsix\n",
+            "the blank line between them goes with them"
+        );
+        let mut harness = Harness::new("one\n|\ntwo\nthree\n");
+        harness.keys("i M-i");
+        assert_eq!(harness.mode(), Mode::VisualLine, "from Insert mode too");
+        harness.keys("d");
+        assert_eq!(
+            harness.marked().replace('|', ""),
+            "one\n\n",
+            "from a blank line, the paragraph after it"
+        );
     }
 }
