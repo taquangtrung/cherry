@@ -3,7 +3,8 @@
 //!
 //! - [`markdown_conceals`] finds the Markdown markers to hide (`**`, `_`,
 //!   backticks, a heading's `#`s, a link's brackets and URL), for
-//!   [`Editor::set_conceals`](crate::Editor::set_conceals).
+//!   [`Editor::set_conceals`](crate::Editor::set_conceals), and
+//!   [`latex_conceals`] LaTeX's (`\textbf{…}`, `\section{…}`, `\%`).
 //! - [`heading_numbers`] numbers a Markdown document's headings (`1.`,
 //!   `1.2.`), for a host to show where their hidden `#`s were.
 //! - [`outline()`] gives the outline of a document in one of the [`Format`]s
@@ -44,7 +45,7 @@ mod outline;
 mod style;
 
 pub use bibtex::register_bibtex_commands;
-pub use conceal::markdown_conceals;
+pub use conceal::{latex_conceals, markdown_conceals};
 pub use latex::register_latex_commands;
 pub use markdown::register_markdown_commands;
 pub use numbering::{HeadingNumber, heading_numbers};
