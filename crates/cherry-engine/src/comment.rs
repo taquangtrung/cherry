@@ -333,6 +333,13 @@ mod tests {
     }
 
     #[test]
+    fn test_ctrl_slash_toggles_the_line_or_the_selected_lines() {
+        assert_comment_keys("  a|b\nc", "C-/", "  // a|b\nc");
+        assert_comment_keys("  // a|b\nc", "C-/", "  a|b\nc");
+        assert_comment_keys("a\n|b\nc", "V j C-/", "a\n|// b\n// c");
+    }
+
+    #[test]
     fn test_gcc_repeats_with_dot_and_without_a_token_says_so() {
         assert_comment_keys("|a\nb", "g c c j .", "// a\n|// b");
         let mut harness = Harness::new("|a");

@@ -2628,7 +2628,7 @@ pub(super) const VISUAL_BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "comment_operator",
-        keys: &["g c"],
+        keys: &["g c", "C-/"],
     },
     Binding {
         id: "format_operator",
@@ -2799,6 +2799,10 @@ pub(super) const OPERATOR_PENDING_BINDINGS: &[Binding] = &[
 
 /// The bindings of Normal mode, besides the motions.
 pub(super) const NORMAL_BINDINGS: &[Binding] = &[
+    Binding {
+        id: "toggle_comment",
+        keys: &["C-/"],
+    },
     Binding {
         id: "select_paragraph",
         keys: &["M-i"],
