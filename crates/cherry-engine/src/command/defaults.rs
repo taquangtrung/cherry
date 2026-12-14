@@ -1495,12 +1495,14 @@ pub(super) const EMACS_INSERT_BINDINGS: &[Binding] = &[
         id: "line_start",
         keys: &["C-a"],
     },
+    // A selection made with Shift ends at its near end, as in every
+    // desktop editor; with none, a character.
     Binding {
-        id: "move_left",
+        id: "left_or_selection_start",
         keys: &["<left>"],
     },
     Binding {
-        id: "move_right",
+        id: "right_or_selection_end",
         keys: &["<right>"],
     },
     Binding {
@@ -1551,6 +1553,68 @@ pub(super) const CHERRY_INSERT_BINDINGS: &[Binding] = &[
     Binding {
         id: "kill_word",
         keys: &["C-<del>"],
+    },
+    Binding {
+        id: "next_paragraph",
+        keys: &["C-<down>"],
+    },
+    Binding {
+        id: "prev_paragraph",
+        keys: &["C-<up>"],
+    },
+    Binding {
+        id: "enter_replace_mode",
+        keys: &["<insert>"],
+    },
+    Binding {
+        id: "undo",
+        keys: &["C-/", "C-_"],
+    },
+    Binding {
+        id: "redo",
+        keys: &["C-M-_"],
+    },
+    // Shift selects as it does in every desktop editor, and what is typed
+    // replaces the selection.
+    Binding {
+        id: "select_left",
+        keys: &["S-<left>"],
+    },
+    Binding {
+        id: "select_right",
+        keys: &["S-<right>"],
+    },
+    Binding {
+        id: "select_up",
+        keys: &["S-<up>"],
+    },
+    Binding {
+        id: "select_down",
+        keys: &["S-<down>"],
+    },
+    Binding {
+        id: "select_to_line_start",
+        keys: &["S-<home>"],
+    },
+    Binding {
+        id: "select_to_line_end",
+        keys: &["S-<end>"],
+    },
+    Binding {
+        id: "select_to_word_start",
+        keys: &["C-S-<left>"],
+    },
+    Binding {
+        id: "select_to_word_end",
+        keys: &["C-S-<right>"],
+    },
+    Binding {
+        id: "select_to_document_start",
+        keys: &["C-S-<home>"],
+    },
+    Binding {
+        id: "select_to_document_end",
+        keys: &["C-S-<end>"],
     },
 ];
 
@@ -2207,10 +2271,17 @@ pub(super) const CHERRY_MOTION_BINDINGS: &[Binding] = &[
 ];
 
 /// The bindings of Replace mode, over those of Insert mode.
-pub(super) const REPLACE_BINDINGS: &[Binding] = &[Binding {
-    id: "restore_replaced_char",
-    keys: &["<bs>", "C-h"],
-}];
+pub(super) const REPLACE_BINDINGS: &[Binding] = &[
+    Binding {
+        id: "restore_replaced_char",
+        keys: &["<bs>", "C-h"],
+    },
+    // Insert switches between typing in and typing over, as in Vim.
+    Binding {
+        id: "insert_before_cursor",
+        keys: &["<insert>"],
+    },
+];
 
 /// The bindings of visual block mode, besides those of the visual modes.
 pub(super) const BLOCK_BINDINGS: &[Binding] = &[

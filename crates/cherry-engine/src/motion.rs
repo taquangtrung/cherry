@@ -700,6 +700,20 @@ mod tests {
     }
 
     #[test]
+    fn test_insert_mode_has_the_desktop_keys() {
+        assert_keys("|one two", "i C-S-<right> X", "X| two");
+        assert_keys("|one two", "i S-<right> S-<right> <bs>", "|e two");
+        assert_keys("one t|wo", "i S-<home> Y", "Y|wo");
+        assert_keys("a\n\n|b\n\nc", "i C-<down>", "a\n\nb\n|\nc");
+        assert_keys("a\n\nb\n|\nc", "i C-<up>", "a\n|\nb\n\nc");
+        assert_keys("|ab", "i <insert> X", "X|b");
+        assert_keys("|ab", "i <insert> <insert> X", "X|ab");
+        assert_keys("o|ne two", "i S-<right> S-<right> <left>", "o|ne two");
+        assert_keys("o|ne two", "i S-<right> S-<right> <right>", "one| two");
+        assert_keys("|ab", "i X C-/", "|ab");
+    }
+
+    #[test]
     fn test_crossing_lines_tilde_goes_on_to_the_next_line() {
         assert_crossing("a|b\ncd", "~ ~", "aB\nC|d");
         assert_crossing("a|b", "~", "a|B");

@@ -1512,11 +1512,10 @@ three",
         assert!(rows.iter().all(|row| row.id != "shout"), "built-ins only");
         assert_eq!(editor.keys_for(Mode::Normal, "shout"), [parse_keys("g s")]);
         assert!(editor.keys_for(Mode::Insert, "shout").is_empty());
-        assert!(
-            editor
-                .help_rows(Mode::Insert)
-                .iter()
-                .all(|row| row.id != "undo")
+        assert_eq!(
+            editor.keys_for(Mode::Insert, "undo"),
+            [parse_keys("C-/"), parse_keys("C-_")],
+            "a key overridden in one mode keeps the others'"
         );
     }
 
