@@ -691,6 +691,15 @@ mod tests {
     }
 
     #[test]
+    fn test_ctrl_and_the_arrows_step_by_words_in_normal_and_insert_mode() {
+        assert_keys("|ab cd", "C-<right>", "ab |cd");
+        assert_keys("ab c|d", "C-<left>", "ab |cd");
+        assert_keys("|ab cd", "i C-<right>", "ab| cd");
+        assert_keys("ab cd|", "A C-<left>", "ab |cd");
+        assert_keys("|ab cd", "i C-<del>", "| cd");
+    }
+
+    #[test]
     fn test_crossing_lines_tilde_goes_on_to_the_next_line() {
         assert_crossing("a|b\ncd", "~ ~", "aB\nC|d");
         assert_crossing("a|b", "~", "a|B");

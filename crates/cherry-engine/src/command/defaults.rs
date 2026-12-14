@@ -1539,6 +1539,19 @@ pub(super) const CHERRY_INSERT_BINDINGS: &[Binding] = &[
         id: "delete_left",
         keys: &["C-h"],
     },
+    // The word keys of every desktop editor, as the Emacs style has them.
+    Binding {
+        id: "back_to_word_start",
+        keys: &["C-<left>"],
+    },
+    Binding {
+        id: "forward_to_word_end",
+        keys: &["C-<right>"],
+    },
+    Binding {
+        id: "kill_word",
+        keys: &["C-<del>"],
+    },
 ];
 
 /// The keys of Insert mode in the Emacs style alone, over the Emacs keys:
@@ -2152,7 +2165,7 @@ pub(super) const MOTION_BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "prev_word_start",
-        keys: &["b"],
+        keys: &["b", "C-<left>"],
     },
     Binding {
         id: "next_word_end",
@@ -2164,7 +2177,7 @@ pub(super) const MOTION_BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "next_word_start",
-        keys: &["w"],
+        keys: &["w", "C-<right>"],
     },
 ];
 
