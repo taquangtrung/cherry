@@ -1267,6 +1267,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         operator::yank_line,
     ),
     (
+        CommandInfo::new("yank_to_line_end", "Edit: Yank to Line End").keys_only(),
+        operator::yank_to_line_end,
+    ),
+    (
         CommandInfo::new("yank_older_kill", "Edit: Yank Older Kill").keywords(&["pop"]),
         kill::yank_pop,
     ),
@@ -2916,7 +2920,7 @@ pub(super) const NORMAL_BINDINGS: &[Binding] = &[
         keys: &["g U"],
     },
     Binding {
-        id: "yank_line",
+        id: "yank_to_line_end",
         keys: &["Y"],
     },
     Binding {

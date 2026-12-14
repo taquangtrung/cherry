@@ -366,6 +366,13 @@ pub(crate) fn delete_to_line_end(cx: &mut CommandContext<'_>) {
     act_now(cx, Operator::Delete, MotionKind::Exclusive, target);
 }
 
+/// `Y`: yanks to the end of the line, the count less one lines down, as
+/// `D` deletes and `C` changes.
+pub(crate) fn yank_to_line_end(cx: &mut CommandContext<'_>) {
+    let target = line_end_target(cx);
+    act_now(cx, Operator::Yank, MotionKind::Exclusive, target);
+}
+
 /// Runs the waiting operator of the view over the text a motion of `kind`
 /// covers from the cursor to `target`, and returns whether one was
 /// waiting; when none was, the motion should move the cursor instead.
@@ -887,7 +894,8 @@ mod tests {
         assert_keys("ab|cd\nef", "D", "a|b\nef");
         assert_keys("ab|cd\nef\ngh", "2D", "a|b\ngh");
         assert_keys("ab|cd", "C X <esc>", "ab|X");
-        assert_keys("a|b\nc", "Y j p", "ab\nc\n|ab");
+        assert_keys("a|bc\nd", "Y j p", "abc\ndb|c");
+        assert_keys("a|b\ncd\ne", "2Y G p", "ab\ncd\ne|b\ncd");
     }
 
     #[test]
