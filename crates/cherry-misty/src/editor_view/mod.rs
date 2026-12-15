@@ -1055,6 +1055,39 @@ mod tests {
     }
 
     #[test]
+    fn test_only_a_scrollbar_always_shown_keeps_the_text_short_of_it() {
+        let window = TestWindow::new(400, 400);
+        let metrics = window.frame().cell_metrics();
+        let area = Rect::new(0.0, 0.0, 20.0 * metrics.width, 10.0 * metrics.height);
+        let cols = |show: misty::ScrollbarShow, lines: usize| {
+            let theme = Theme {
+                scrollbar_show: show,
+                ..Theme::dark()
+            };
+            let text: String = (0..lines).map(|line| format!("line {line}\n")).collect();
+            let mut editor = Editor::new(EditorOptions::default());
+            let document = editor.open_document(&text);
+            let id = editor.new_view(document).expect("a view");
+            let mut view = EditorView::new(id);
+            let mut frame = window.frame();
+            view.lend(&mut editor).draw(&mut frame, area, &theme);
+            editor.view(id).expect("the view").cols()
+        };
+        assert_eq!(
+            cols(misty::ScrollbarShow::Auto, 200),
+            20,
+            "drawn over the text"
+        );
+        assert_eq!(cols(misty::ScrollbarShow::Never, 200), 20);
+        assert!(cols(misty::ScrollbarShow::Always, 200) < 20, "kept clear");
+        assert_eq!(
+            cols(misty::ScrollbarShow::Always, 2),
+            cols(misty::ScrollbarShow::Always, 200),
+            "whether there is anything to scroll changes nothing"
+        );
+    }
+
+    #[test]
     fn test_an_auto_scrollbar_waits_still_until_the_view_scrolls_then_fades() {
         let theme = Theme {
             scrollbar_show: misty::ScrollbarShow::Auto,

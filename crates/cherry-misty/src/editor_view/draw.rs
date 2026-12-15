@@ -16,7 +16,8 @@ use misty::grid::{
     text_width,
 };
 use misty::{
-    CellMetrics, Frame, Paint, Point, Preedit, Rect, Rgb, Rgba, Stroke, Theme, VectorPath,
+    CellMetrics, Frame, Paint, Point, Preedit, Rect, Rgb, Rgba, ScrollbarShow, Stroke, Theme,
+    VectorPath,
 };
 
 use super::completion::draw_completion;
@@ -142,13 +143,16 @@ impl EditorView {
 
     /// Draws `cells` at `origin` of `frame` in the text's font, each
     /// indentation guide a hairline the row's full height, so a block's
-    /// rows join into one line, and `marks` over them.
+    /// rows join into one line, and `marks` over them. A row whose last
+    /// cell has a background (the cursor line, a selected line) carries it
+    /// on to `right`, over the part of a cell left after the last column.
     fn draw_cells(
         &self,
         frame: &mut Frame,
         cells: &CellBuffer,
         marks: &[Mark],
         origin: Point,
+        right: f32,
         theme: &Theme,
     ) {
         match &self.font {
@@ -156,6 +160,17 @@ impl EditorView {
             None => frame.draw_cells(cells, origin, theme),
         }
         let metrics = self.metrics(frame);
+        let rows_end = origin.x + cells.cols() as f32 * metrics.width;
+        if right > rows_end {
+            for row in 0..cells.rows() {
+                let last = cells.cell(row, cells.cols().saturating_sub(1));
+                if let Some(CellColor::Rgb(color)) = last.map(|cell| cell.style.background) {
+                    let top = origin.y + row as f32 * metrics.height;
+                    let slack = Rect::new(rows_end, top, right - rows_end, metrics.height);
+                    frame.fill_rect(slack, color);
+                }
+            }
+        }
         let scale_factor = frame.scale_factor() as f32;
         let width = (GUIDE_WIDTH * scale_factor).round().max(1.0);
         let inset = (GUIDE_INSET * scale_factor).round();
@@ -226,6 +241,12 @@ impl EditorView {
     /// the selection on the selection color, search matches on the warning
     /// color, line numbers muted, and the cursor as the editor shapes it.
     /// An open prompt takes the bottom row and the cursor.
+    ///
+    /// The scrollbar is drawn over the text's right edge. Only a bar that
+    /// always shows keeps the text short of it; one that fades leaves the
+    /// text the full width, covering its last column only while it shows.
+    /// Which is decided by the theme alone, never by whether there is
+    /// anything to scroll, so the text never rewraps as a file grows.
     pub(super) fn draw_view(
         &mut self,
         editor: &mut Editor,
@@ -233,16 +254,19 @@ impl EditorView {
         area: Rect,
         theme: &Theme,
     ) {
-        // The scrollbar's strip comes off the right; the text has the rest.
-        let strip_width = match self.scrollbar_hidden {
-            true => 0.0,
-            false => (scrollbar::STRIP_WIDTH * frame.scale_factor() as f32).round(),
+        let right = area.x + area.width;
+        let strip_width = (scrollbar::STRIP_WIDTH * frame.scale_factor() as f32)
+            .round()
+            .min(area.width);
+        let always = !self.scrollbar_hidden && theme.scrollbar_show == ScrollbarShow::Always;
+        let reserved = match always {
+            true => strip_width,
+            false => 0.0,
         };
-        let strip_x = area.x + (area.width - strip_width).max(0.0);
         let area = Rect::new(
             area.x,
             area.y,
-            (area.width - strip_width).max(0.0),
+            (area.width - reserved).max(0.0),
             area.height,
         );
         let metrics = self.metrics(frame);
@@ -270,13 +294,6 @@ impl EditorView {
             ),
             metrics,
         });
-        if !self.scrollbar_hidden {
-            let height = f32::from(view_rows) * metrics.height;
-            let strip = Rect::new(strip_x, area.y, strip_width, height);
-            let rows = editor.view_rows(self.view);
-            self.scrollbar
-                .draw(frame, strip, rows, theme, Instant::now());
-        }
         let cursor = render_view(editor, self.view, &mut self.surface);
         let cursor = cursor.filter(|_| !prompt_open);
         let highlights = match &self.highlights {
@@ -347,23 +364,27 @@ impl EditorView {
         if offset == 0.0 {
             self.trail.clear();
         }
+        let view_height = f32::from(view_rows) * metrics.height;
         match offset == 0.0 {
             true => self.draw_cells(
                 frame,
                 &self.cells,
                 &self.marks,
                 Point::new(area.x, area.y),
+                right,
                 theme,
             ),
-            false => {
-                let height = f32::from(view_rows) * metrics.height;
-                self.draw_glide(
-                    frame,
-                    Rect::new(area.x, area.y, area.width, height),
-                    offset,
-                    theme,
-                );
-            }
+            false => self.draw_glide(
+                frame,
+                Rect::new(area.x, area.y, right - area.x, view_height),
+                offset,
+                theme,
+            ),
+        }
+        if !self.scrollbar_hidden {
+            let strip = Rect::new(right - strip_width, area.y, strip_width, view_height);
+            let rows = editor.view_rows(self.view);
+            self.scrollbar.draw(frame, strip, rows, theme, now);
         }
         if prompt_open {
             self.draw_cells(
@@ -371,6 +392,7 @@ impl EditorView {
                 &self.prompt_cells,
                 &[],
                 Point::new(area.x, prompt_top),
+                right,
                 theme,
             );
             return;
@@ -458,7 +480,8 @@ impl EditorView {
             let (from, to) = (top(at), top(at + cells.rows() as f32));
             let bare = Rect::new(area.x, bare_top, area.width, bare_bottom - bare_top);
             frame.clipped(bare, |frame| {
-                self.draw_cells(frame, cells, marks, Point::new(area.x, from), theme);
+                let origin = Point::new(area.x, from);
+                self.draw_cells(frame, cells, marks, origin, area.x + area.width, theme);
             });
             match from <= bare_top {
                 true => bare_top = bare_top.max(to),
