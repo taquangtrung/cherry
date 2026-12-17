@@ -191,7 +191,9 @@ pub(crate) fn quit(cx: &mut CommandContext<'_>) {
 /// instead (`:q` on a modified document).
 pub(crate) fn quit_unless_unsaved(editor: &mut Editor, view: ViewId, force: bool) {
     let document = editor.view_ref(view).document();
-    let loses_changes = editor.is_modified(document) && !editor.is_shown_elsewhere(view);
+    let loses_changes = editor.is_modified(document)
+        && !editor.is_shown_elsewhere(view)
+        && !editor.autowrites(document);
     if !force && loses_changes {
         return editor.error(UNSAVED_NOTICE.to_string());
     }

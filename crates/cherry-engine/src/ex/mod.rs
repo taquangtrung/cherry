@@ -617,6 +617,19 @@ mod tests {
     }
 
     #[test]
+    fn test_quit_asks_the_host_for_a_modified_document_that_autowrites() {
+        let mut harness = Harness::new("|text");
+        let document = harness.editor.view(harness.view).unwrap().document();
+        harness.editor.set_autowrite(document, true);
+        harness.keys("x : q <cr>");
+        let quit = HostRequest::Quit(QuitRequest {
+            force: false,
+            view: harness.view,
+        });
+        assert_eq!(harness.requests(), [quit], "the host writes it");
+    }
+
+    #[test]
     fn test_quit_refuses_a_modified_document_until_it_is_saved_or_forced() {
         let mut harness = Harness::new("|text");
         let document = harness.editor.view(harness.view).unwrap().document();

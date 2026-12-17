@@ -253,6 +253,9 @@ struct OpenDocument {
     /// The brackets and quotes typing an opener pairs, set by the host for
     /// the document's language; `None` for the editor's own.
     auto_pairs: Option<Vec<(char, char)>>,
+    /// Whether quitting the document writes it, so `:q` is never refused
+    /// for its changes.
+    autowrite: bool,
     /// The block comment tokens `gc` uses without a line token, set by the
     /// host.
     block_comment_tokens: Option<(String, String)>,
@@ -482,6 +485,7 @@ impl Editor {
     fn open(&mut self, document: Document, field_editing: Option<FieldEditing>) -> DocumentId {
         self.documents.insert(OpenDocument {
             auto_pairs: None,
+            autowrite: false,
             block_comment_tokens: None,
             changes: ChangeLog::default(),
             comment_token: None,
@@ -579,6 +583,22 @@ impl Editor {
         if let Some(open) = self.documents.get_mut(id) {
             open.name = name.map(str::to_string);
         }
+    }
+
+    /// Makes quitting the document `id` write it (`autowrite`), as Vim's
+    /// `autowriteall` does: `:q` asks the host to quit however it changed,
+    /// for the host to write it, never refused with "No write since last
+    /// change". Does nothing for a document the editor lacks.
+    pub fn set_autowrite(&mut self, id: DocumentId, autowrite: bool) {
+        if let Some(open) = self.documents.get_mut(id) {
+            open.autowrite = autowrite;
+        }
+    }
+
+    /// Whether quitting the document `id` writes it
+    /// ([`Editor::set_autowrite`]).
+    pub(crate) fn autowrites(&self, id: DocumentId) -> bool {
+        self.documents.get(id).is_some_and(|open| open.autowrite)
     }
 
     /// Puts the document `document` in `view` in place of the one it shows,
