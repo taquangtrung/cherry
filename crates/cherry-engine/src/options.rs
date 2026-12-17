@@ -277,6 +277,8 @@ pub struct EditorOptions {
 pub struct ViewOptions {
     /// Whether a gutter of line numbers is painted left of the text.
     pub line_numbers: Option<bool>,
+    /// Whether the sign column takes its cells at the gutter's left.
+    pub sign_column: Option<bool>,
     /// Whether a line wider than the view continues on the next row.
     pub wrap: Option<bool>,
 }

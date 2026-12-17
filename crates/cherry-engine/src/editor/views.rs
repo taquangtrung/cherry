@@ -205,7 +205,7 @@ impl Editor {
     }
 
     /// Makes `options` what `view` shows differently from the editor's
-    /// options (wrap, line numbers), and scrolls to keep its cursor in
+    /// options (wrap, line numbers, the sign column), and scrolls to keep its cursor in
     /// sight; does nothing for a view the editor lacks.
     pub fn set_view_options(&mut self, view: ViewId, options: ViewOptions) {
         let Some(state) = self.views.get_mut(view) else {
@@ -222,6 +222,7 @@ impl Editor {
         let single_line = self.shows_single_line(view);
         let own = self.views[view].options();
         let line_numbers = own.line_numbers.unwrap_or(self.options.line_numbers);
+        let sign_column = own.sign_column.unwrap_or(self.options.sign_column);
         let wrap = own.wrap.unwrap_or(self.options.wrap);
         EditorOptions {
             line_numbers: line_numbers && !single_line,
@@ -231,7 +232,7 @@ impl Editor {
             } else {
                 self.options.scroll_margin
             },
-            sign_column: self.options.sign_column && !single_line,
+            sign_column: sign_column && !single_line,
             wrap: match single_line {
                 true => own.wrap == Some(true),
                 false => wrap,

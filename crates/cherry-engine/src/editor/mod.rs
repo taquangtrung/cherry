@@ -973,6 +973,24 @@ mod tests {
     }
 
     #[test]
+    fn test_a_view_may_leave_out_the_sign_column_the_editor_shows() {
+        let mut harness = Harness::new("|ab\ncd");
+        harness.editor.set_options(EditorOptions {
+            sign_column: true,
+            ..*harness.editor.options()
+        });
+        harness.editor.resize_view(harness.view, 10, 2);
+        let first_cell = |editor: &Editor| editor.screen_cell(harness.view, 0).unwrap().0;
+        assert!(first_cell(&harness.editor) > 0, "the signs' cells first");
+        let unsigned = ViewOptions {
+            sign_column: Some(false),
+            ..ViewOptions::default()
+        };
+        harness.editor.set_view_options(harness.view, unsigned);
+        assert_eq!(first_cell(&harness.editor), 0, "the text at the left");
+    }
+
+    #[test]
     fn test_typing_in_insert_mode_and_escaping_back_to_normal() {
         let mut harness = Harness::new("|");
         harness.keys("i hello");
