@@ -396,14 +396,6 @@ version = "0.1.0"
 dependencies = [
  "crossterm",
  "thiserror",
- "tuity-core",
-]
-
-[[package]]
-name = "tuity-core"
-version = "0.1.0"
-dependencies = [
- "thiserror",
  "unicode-segmentation",
  "unicode-width",
 ]
