@@ -8,7 +8,7 @@
 //! Cherry's parser keeps to the Emacs ones.
 
 use cherry_engine::keys::{Key as CherryKey, KeyCode as CherryCode, Mods as CherryMods};
-use tuity::core::key::{Key, KeyCode, Mods};
+use tuity::key::{Key, KeyCode, Mods};
 
 // ========================================================================
 // Constants
@@ -99,7 +99,7 @@ fn mods_from_cherry(mods: CherryMods) -> Mods {
 #[cfg(test)]
 mod tests {
     use cherry_engine::keys::parse_key as cherry_parse;
-    use tuity::core::key::parse_key as tuity_parse;
+    use tuity::key::parse_key as tuity_parse;
 
     use super::*;
 

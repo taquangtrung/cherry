@@ -14,7 +14,7 @@ use cherry_engine::keys::Timestamp;
 use cherry_engine::{Edit, Editor, Handled, Surface, ViewId, render_view};
 use tuity::app::{EventCx, Frame, Response, Theme, Widget, WidgetId};
 use tuity::backend::Input;
-use tuity::core::geometry::{Point, Rect};
+use tuity::geometry::{Point, Rect};
 
 use crate::keys::to_cherry;
 use crate::paint::{cell_style, cursor, lines};
@@ -199,8 +199,8 @@ fn paste(editor: &mut Editor, view: ViewId, text: &str) -> bool {
 mod tests {
     use cherry_engine::{EditingStyle, EditorOptions};
     use tuity::app::{Application, Effect};
-    use tuity::core::cell::CursorShape;
-    use tuity::core::geometry::Size;
+    use tuity::cell::CursorShape;
+    use tuity::geometry::Size;
     use tuity::testing::TestWindow;
 
     use super::*;

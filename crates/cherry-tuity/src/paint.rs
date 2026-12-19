@@ -13,10 +13,10 @@ use cherry_engine::{
     Surface,
 };
 use tuity::app::{Role, Theme};
-use tuity::core::cell::{Cursor, CursorShape};
-use tuity::core::geometry::Point;
-use tuity::core::style::{Attributes, Style, UnderlineStyle};
-use tuity::core::text::{Line, Span};
+use tuity::cell::{Cursor, CursorShape};
+use tuity::geometry::Point;
+use tuity::style::{Attributes, Style, UnderlineStyle};
+use tuity::text::{Line, Span};
 
 // ========================================================================
 // Functions
