@@ -1,3 +1,4 @@
 .agents
 /target
 /.cargo/config.toml
+/crates/cherry-tuity/target
