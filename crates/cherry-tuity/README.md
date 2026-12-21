@@ -1,0 +1,26 @@
+# cherry-tuity
+
+Cherry Editor on the [tuity](https://crates.io/crates/tuity) terminal UI library, for a terminal app built on both. The editor itself is the toolkit-free [`cherry-engine`](https://github.com/taquangtrung/cherry) crate, and tuity knows nothing of it: tuity owns its key values and draws lines of styled cells, and the engine paints rows of cells for any toolkit. This crate is the one place they meet:
+
+- `keys`: converts tuity's keys to Cherry's and back, without loss; the two key notations agree, and its tests hold them to it.
+- `paint`: turns the cells Cherry paints into tuity lines, styled from a tuity theme or by the app, and Cherry's cursor into tuity's, in the shape the editor's mode asks for.
+- `EditorView`: one view of a Cherry `Editor` as a tuity widget, with keys through Cherry's keymap, pastes at the cursor, and drawing in the theme's roles.
+
+An app drawing Cherry into a frame of its own (a prompt with a marker column, say) uses `keys` and `paint` and leaves the widget. The engine is re-exported as `cherry_tuity::engine` and tuity as `cherry_tuity::tuity`, so the app's versions are the ones this crate was built against.
+
+From the repository root:
+
+```bash
+cargo test -p cherry-tuity
+```
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/taquangtrung/cherry/blob/main/LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](https://github.com/taquangtrung/cherry/blob/main/LICENSE-MIT))
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

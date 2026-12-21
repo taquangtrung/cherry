@@ -5,16 +5,14 @@
 #   default `misty` feature adds `cherry-misty` (`make facade`).
 # - `crates/cherry-engine`: the editor engine, toolkit-free.
 # - `crates/cherry-misty`: Cherry on the misty GUI framework (`make misty`).
-# - `crates/cherry-tuity`: Cherry on the tuity terminal UI library, a
-#   workspace of its own and not published until tuity is: it reaches tuity
-#   by path, so this workspace never loads it (`cd crates/cherry-tuity &&
-#   cargo test`).
+# - `crates/cherry-tuity`: Cherry on the tuity terminal UI library
+#   (`cargo test -p cherry-tuity`).
 # - `examples/cherry-egui`: a GUI host on egui, an example never published
 #   (`make gui`).
 #
 # Cargo run at the root builds only the engine; `-p` names another crate.
 [workspace]
-members = ["crates/cherry", "crates/cherry-engine", "crates/cherry-misty", "examples/cherry-egui"]
+members = ["crates/cherry", "crates/cherry-engine", "crates/cherry-misty", "crates/cherry-tuity", "examples/cherry-egui"]
 default-members = ["crates/cherry-engine"]
 resolver = "3"
 
@@ -35,6 +33,7 @@ cherry-engine = { version = "0.0.4", path = "crates/cherry-engine" }
 cherry-misty = { version = "0.0.4", path = "crates/cherry-misty" }
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 misty = "0.0.4"
+tuity = "0.0.1"
 
 # Line tables only: backtraces keep files and lines at a fraction of the size.
 [profile.dev]

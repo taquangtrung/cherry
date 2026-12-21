@@ -1,20 +1,14 @@
-# Cherry on the tuity terminal UI library. A workspace of its own, left out
-# of Cherry's: tuity is not on crates.io yet, so this crate reaches it by
-# path, and Cherry's workspace (its CI, `make`, and `cargo publish
-# --workspace`) must never load it. It joins Cherry's workspace, and its
-# releases, once tuity is published.
-[workspace]
-
 [package]
 name = "cherry-tuity"
 description = "Cherry Editor on the tuity terminal UI library: tuity's keys resolved by Cherry, and Cherry's text editor as a tuity widget."
-version = "0.0.4"
-edition = "2024"
-authors = ["Trung Ta <taquangtrungvn@gmail.com>"]
-license = "MIT OR Apache-2.0"
-rust-version = "1.100"
-publish = false
-repository = "https://github.com/taquangtrung/cherry"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+keywords = ["editor", "vim", "emacs", "tui", "tuity"]
+categories = ["text-editors", "command-line-interface"]
+repository.workspace = true
 
 [lints.rust]
 missing_docs = "deny"
@@ -26,23 +20,8 @@ dbg_macro = "warn"
 todo = "warn"
 
 [dependencies]
-# By version, as summer-code reaches the engine through `cherry`, so a host
-# that patches the engine to a checkout patches it here too and holds one
-# copy of it.
-cherry-engine = "0.0.4"
-tuity = { path = "../../../../working/tuity/crates/tuity" }
+cherry-engine = { workspace = true }
+tuity = { workspace = true }
 
 [dev-dependencies]
-tuity = { path = "../../../../working/tuity/crates/tuity", features = ["testing"] }
-
-# Built alone, against the engine beside it.
-[patch.crates-io]
-cherry-engine = { path = "../cherry-engine" }
-
-# Line tables only: backtraces keep files and lines at a fraction of the size.
-[profile.dev]
-debug = "line-tables-only"
-
-# Nobody steps through dependencies in a debugger.
-[profile.dev.package."*"]
-debug = false
+tuity = { workspace = true, features = ["testing"] }
