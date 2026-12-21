@@ -30,10 +30,10 @@ todo = "warn"
 # that patches the engine to a checkout patches it here too and holds one
 # copy of it.
 cherry-engine = "0.0.4"
-tuity = { path = "../../../../working/tuirs/crates/tuity" }
+tuity = { path = "../../../../working/tuity/crates/tuity" }
 
 [dev-dependencies]
-tuity = { path = "../../../../working/tuirs/crates/tuity", features = ["testing"] }
+tuity = { path = "../../../../working/tuity/crates/tuity", features = ["testing"] }
 
 # Built alone, against the engine beside it.
 [patch.crates-io]

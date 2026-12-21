@@ -12,9 +12,10 @@ use std::time::Instant;
 
 use cherry_engine::keys::Timestamp;
 use cherry_engine::{Edit, Editor, Handled, Surface, ViewId, render_view};
-use tuity::app::{EventCx, Frame, Response, Theme, Widget, WidgetId};
 use tuity::backend::Input;
 use tuity::geometry::{Point, Rect};
+use tuity::style::Theme;
+use tuity::ui::{EventCx, Frame, Response, Widget, WidgetId};
 
 use crate::keys::to_cherry;
 use crate::paint::{cell_style, cursor, lines};
@@ -198,10 +199,10 @@ fn paste(editor: &mut Editor, view: ViewId, text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use cherry_engine::{EditingStyle, EditorOptions};
-    use tuity::app::{Application, Effect};
     use tuity::cell::CursorShape;
     use tuity::geometry::Size;
     use tuity::testing::TestWindow;
+    use tuity::ui::{Application, Effect};
 
     use super::*;
 

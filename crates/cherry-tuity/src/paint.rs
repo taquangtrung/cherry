@@ -12,10 +12,9 @@ use cherry_engine::{
     Cell, Cursor as CherryCursor, CursorShape as CherryShape, DecorationKind, Style as CherryStyle,
     Surface,
 };
-use tuity::app::{Role, Theme};
 use tuity::cell::{Cursor, CursorShape};
 use tuity::geometry::Point;
-use tuity::style::{Attributes, Style, UnderlineStyle};
+use tuity::style::{Attributes, Role, Style, Theme, UnderlineStyle};
 use tuity::text::{Line, Span};
 
 // ========================================================================
