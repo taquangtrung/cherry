@@ -35,3 +35,11 @@ cherry-engine = { version = "0.0.4", path = "crates/cherry-engine" }
 cherry-misty = { version = "0.0.4", path = "crates/cherry-misty" }
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 misty = "0.0.4"
+
+# Line tables only: backtraces keep files and lines at a fraction of the size.
+[profile.dev]
+debug = "line-tables-only"
+
+# Nobody steps through dependencies in a debugger.
+[profile.dev.package."*"]
+debug = false

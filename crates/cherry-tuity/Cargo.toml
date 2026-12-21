@@ -38,3 +38,11 @@ tuity = { path = "../../../../working/tuity/crates/tuity", features = ["testing"
 # Built alone, against the engine beside it.
 [patch.crates-io]
 cherry-engine = { path = "../cherry-engine" }
+
+# Line tables only: backtraces keep files and lines at a fraction of the size.
+[profile.dev]
+debug = "line-tables-only"
+
+# Nobody steps through dependencies in a debugger.
+[profile.dev.package."*"]
+debug = false
