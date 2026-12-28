@@ -1267,6 +1267,22 @@ pub(crate) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         lines::wrap_or_join_paragraph,
     ),
     (
+        CommandInfo::new("word_left", "Navigate: Word Left").keys_only(),
+        line_edit::word_left,
+    ),
+    (
+        CommandInfo::new("word_right", "Navigate: Word Right").keys_only(),
+        line_edit::word_right,
+    ),
+    (
+        CommandInfo::new("word_start_left", "Navigate: Word Start Left").keys_only(),
+        motion::word_start_left,
+    ),
+    (
+        CommandInfo::new("word_start_right", "Navigate: Word Start Right").keys_only(),
+        motion::word_start_right,
+    ),
+    (
         CommandInfo::new("yank_last_kill", "Edit: Yank Last Kill").keywords(&["paste"]),
         kill::yank,
     ),

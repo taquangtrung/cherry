@@ -248,6 +248,39 @@ pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
     move_across(cx, true);
 }
 
+/// `C-<left>` in the Vim keys: moves the cursor to the start of the word
+/// on the left, the next one written on a line read from right to left;
+/// the one before after an operator, as [`move_left`] does.
+pub(crate) fn word_start_left(cx: &mut CommandContext<'_>) {
+    match goes_against_the_text(cx) {
+        true => word_forward(cx),
+        false => word_backward(cx),
+    }
+}
+
+/// `C-<right>` in the Vim keys: as [`word_start_left`], on the right.
+pub(crate) fn word_start_right(cx: &mut CommandContext<'_>) {
+    match goes_against_the_text(cx) {
+        true => word_backward(cx),
+        false => word_forward(cx),
+    }
+}
+
+/// Whether going left on screen goes forward in the text: on a line read
+/// from right to left, but after an operator.
+fn goes_against_the_text(cx: &CommandContext<'_>) -> bool {
+    cx.editor.view_ref(cx.view).mode() != Mode::OperatorPending && reads_from_the_right(cx)
+}
+
+/// Whether the cursor's line reads from right to left, so its selection
+/// starts on the right.
+pub(crate) fn reads_from_the_right(cx: &CommandContext<'_>) -> bool {
+    let cursor = cx.editor.view_ref(cx.view).cursor();
+    let line = line_of(cx.editor.document_of(cx.view), cursor);
+    let order = cx.editor.reading_order(cx.view, line);
+    order.is_some_and(|order| order.is_rtl)
+}
+
 /// Moves the cursor a character right (else left) on screen per count.
 /// After an operator the way is through the text as written, since that is
 /// what the operator takes.
@@ -984,5 +1017,30 @@ mod tests {
         let letters = "\u{5d0}".repeat(10);
         let harness = wrapping(&format!("{letters}|"), EditingStyle::Standard);
         assert_eq!(painted_cursor(&harness), (9, 1), "on the right, in Hebrew");
+    }
+
+    #[test]
+    fn test_ctrl_with_an_arrow_goes_a_word_the_way_it_points() {
+        let words = "|\u{5d0}\u{5d1} \u{5d2}\u{5d3} \u{5d4}";
+        for style in [
+            EditingStyle::Cherry,
+            EditingStyle::Emacs,
+            EditingStyle::Standard,
+            EditingStyle::Vim,
+        ] {
+            let mut harness = wrapping(words, style);
+            let start = painted_cursor(&harness).0;
+            harness.keys("C-<left>");
+            let left = painted_cursor(&harness).0;
+            assert!(left < start, "{style:?}: {left} is left of {start}");
+            harness.keys("C-<right>");
+            assert_eq!(painted_cursor(&harness).0, start, "{style:?}");
+        }
+        let mut harness = wrapping(words, EditingStyle::Vim);
+        harness.keys("d C-<right>");
+        assert_eq!(harness.marked(), "|\u{5d2}\u{5d3} \u{5d4}", "as written");
+        let mut harness = wrapping(words, EditingStyle::Standard);
+        harness.keys("C-S-<left> x");
+        assert_eq!(harness.marked(), "x| \u{5d2}\u{5d3} \u{5d4}");
     }
 }

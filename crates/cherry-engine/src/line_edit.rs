@@ -42,7 +42,7 @@ use std::ops::Range;
 use super::command::CommandContext;
 use super::document::{Document, first_non_blank_in, line_end, line_of, line_start, start_of_line};
 use super::kill::{Kill, KillDirection};
-use super::motion::{CharClass, class_at};
+use super::motion::{CharClass, class_at, reads_from_the_right};
 use super::transaction::Edit;
 
 // ========================================================================
@@ -206,6 +206,23 @@ pub(crate) fn cycle_spacing(cx: &mut CommandContext<'_>) {
 /// `M->` in Insert mode.
 pub(crate) fn document_end(cx: &mut CommandContext<'_>) {
     run_in_view(cx, LineCommand::DocumentEnd);
+}
+
+/// `C-<left>` in Insert mode: `M-b`, or `M-f` on a line read from right to
+/// left, whose next word is on the left.
+pub(crate) fn word_left(cx: &mut CommandContext<'_>) {
+    match reads_from_the_right(cx) {
+        true => forward_word(cx),
+        false => backward_word(cx),
+    }
+}
+
+/// `C-<right>` in Insert mode: as [`word_left`], to the right.
+pub(crate) fn word_right(cx: &mut CommandContext<'_>) {
+    match reads_from_the_right(cx) {
+        true => backward_word(cx),
+        false => forward_word(cx),
+    }
 }
 
 /// `M-<` in Insert mode.

@@ -249,11 +249,11 @@ pub(crate) const EMACS_STYLE_BINDINGS: &[Binding] = &[
         keys: &["C-<del>"],
     },
     Binding {
-        id: "back_to_word_start",
+        id: "word_left",
         keys: &["C-<left>"],
     },
     Binding {
-        id: "forward_to_word_end",
+        id: "word_right",
         keys: &["C-<right>"],
     },
     Binding {

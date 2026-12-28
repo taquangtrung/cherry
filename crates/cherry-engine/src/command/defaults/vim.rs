@@ -87,11 +87,11 @@ pub(crate) const VIM_INSERT_BINDINGS: &[Binding] = &[
         keys: &["<right>"],
     },
     Binding {
-        id: "prev_word_start",
+        id: "word_start_left",
         keys: &["S-<left>", "C-<left>"],
     },
     Binding {
-        id: "next_word_start",
+        id: "word_start_right",
         keys: &["S-<right>", "C-<right>"],
     },
     Binding {
@@ -332,7 +332,11 @@ pub(crate) const MOTION_BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "prev_word_start",
-        keys: &["b", "C-<left>"],
+        keys: &["b"],
+    },
+    Binding {
+        id: "word_start_left",
+        keys: &["C-<left>"],
     },
     Binding {
         id: "next_word_end",
@@ -344,7 +348,11 @@ pub(crate) const MOTION_BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "next_word_start",
-        keys: &["w", "C-<right>"],
+        keys: &["w"],
+    },
+    Binding {
+        id: "word_start_right",
+        keys: &["C-<right>"],
     },
 ];
 

@@ -35,11 +35,11 @@ pub(crate) const CHERRY_INSERT_BINDINGS: &[Binding] = &[
     },
     // The word keys of every desktop editor, as the Emacs style has them.
     Binding {
-        id: "back_to_word_start",
+        id: "word_left",
         keys: &["C-<left>"],
     },
     Binding {
-        id: "forward_to_word_end",
+        id: "word_right",
         keys: &["C-<right>"],
     },
     Binding {

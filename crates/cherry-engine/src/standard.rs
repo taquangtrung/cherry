@@ -25,9 +25,10 @@ use super::command::CommandContext;
 use super::comment::toggle_comment;
 use super::document::{Document, line_end, line_of, line_start, start_of_line};
 use super::insert::{delete_forward, insert_text};
-use super::line_edit::{backward_word, document_end, document_start, forward_word};
+use super::line_edit::{document_end, document_start, word_left, word_right};
 use super::motion::{
     line_down, line_end_motion, line_start_motion, line_up, move_left, move_right,
+    reads_from_the_right,
 };
 use super::register::{CLIPBOARD, RegisterKind, RegisterText};
 use super::selection::{Range, Selection};
@@ -207,14 +208,14 @@ pub(crate) fn select_up(cx: &mut CommandContext<'_>) {
     extend_selection(cx, line_up);
 }
 
-/// `C-S-<left>`: extends the selection to the start of the word.
+/// `C-S-<left>`: extends the selection a word left on screen.
 pub(crate) fn select_word_backward(cx: &mut CommandContext<'_>) {
-    extend_selection(cx, backward_word);
+    extend_selection(cx, word_left);
 }
 
-/// `C-S-<right>`: extends the selection to the end of the word.
+/// `C-S-<right>`: extends the selection a word right on screen.
 pub(crate) fn select_word_forward(cx: &mut CommandContext<'_>) {
-    extend_selection(cx, forward_word);
+    extend_selection(cx, word_right);
 }
 
 /// `C-/`: comments or uncomments the cursor's line or the selected lines.
@@ -332,15 +333,6 @@ fn shift_selected_lines(cx: &mut CommandContext<'_>, shift: Shift) {
     let from_end = cursor_from_line_end(cx);
     shift_line_range(cx.editor, cx.view, (first, last), 1, shift);
     keep_place_on_lines(cx, (first, last), from_end);
-}
-
-/// Whether the cursor's line reads from right to left, so its selection
-/// starts on the right.
-fn reads_from_the_right(cx: &CommandContext<'_>) -> bool {
-    let cursor = cx.editor.view_ref(cx.view).cursor();
-    let line = line_of(cx.editor.document_of(cx.view), cursor);
-    let order = cx.editor.reading_order(cx.view, line);
-    order.is_some_and(|order| order.is_rtl)
 }
 
 /// Runs `motion` from the cursor and selects from where the selection
