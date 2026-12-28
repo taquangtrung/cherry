@@ -5,6 +5,7 @@ use crate::block;
 use crate::char_find;
 use crate::completion;
 use crate::cursors;
+use crate::digraph;
 use crate::edit;
 use crate::emacs;
 use crate::ex;
@@ -479,6 +480,10 @@ pub(crate) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         insert::insert_register,
     ),
     (
+        CommandInfo::new("insert_digraph", "Edit: Insert Digraph").keys_only(),
+        digraph::insert_digraph,
+    ),
+    (
         CommandInfo::new("insert_tab", "Edit: Insert Tab or Next Snippet Stop").keys_only(),
         snippet::next_stop_or_tab,
     ),
@@ -828,6 +833,10 @@ pub(crate) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("prompt_delete_left", "Prompt: Delete Left or Cancel").keys_only(),
         prompt::delete_backward,
+    ),
+    (
+        CommandInfo::new("prompt_insert_digraph", "Prompt: Insert Digraph").keys_only(),
+        digraph::insert_digraph,
     ),
     (
         CommandInfo::new("prompt_insert_register", "Prompt: Insert Register").keys_only(),

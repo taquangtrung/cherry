@@ -151,6 +151,7 @@ mod comment;
 mod completion;
 mod cursors;
 mod decoration;
+mod digraph;
 mod document;
 mod edit;
 mod editor;

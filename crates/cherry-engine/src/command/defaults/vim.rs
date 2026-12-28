@@ -39,6 +39,10 @@ pub(crate) const VIM_INSERT_BINDINGS: &[Binding] = &[
         keys: &["C-t"],
     },
     Binding {
+        id: "insert_digraph",
+        keys: &["C-k"],
+    },
+    Binding {
         id: "insert_last_inserted",
         keys: &["C-a"],
     },
@@ -446,6 +450,10 @@ pub(crate) const VIM_PROMPT_BINDINGS: &[Binding] = &[
     Binding {
         id: "prompt_line_start",
         keys: &["C-b"],
+    },
+    Binding {
+        id: "prompt_insert_digraph",
+        keys: &["C-k"],
     },
     Binding {
         id: "prompt_insert_register",

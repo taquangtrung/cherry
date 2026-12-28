@@ -225,8 +225,8 @@ mod tests {
     #[test]
     fn test_insert_mode_has_vim_keys_and_no_emacs_keys() {
         let mut harness = vim("one |two");
-        harness.keys("i C-f C-b C-k X C-w");
-        assert_eq!(harness.marked(), "one |two", "C-f, C-b, C-k do nothing");
+        harness.keys("i C-f C-b X C-w");
+        assert_eq!(harness.marked(), "one |two", "C-f and C-b do nothing");
         harness.keys("<esc>");
         assert_eq!(harness.mode(), Mode::Normal);
     }
