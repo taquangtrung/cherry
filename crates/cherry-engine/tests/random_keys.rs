@@ -18,6 +18,9 @@ use std::time::Duration;
 const TEXT: &str =
     "fn main() {\n    let x = [1, (2), {3}];\n\n\tprintln!(\"héllo 中文\");\n}\nlast line";
 
+/// A text of right-to-left lines, lines mixing both directions, and tags.
+const BIDI_TEXT: &str = "\u{5d0}\u{5d1}\u{5d2} 12 \u{5d3}\nab \u{5d0}\u{5d1} cd\n\n<p>\u{5d0}<b>x</b></p>\n  \u{627}\u{644}";
+
 /// How many runs each style gets, each from its own seed.
 const RUNS: u64 = 40;
 
@@ -32,8 +35,9 @@ const UNDO_PRESSES: usize = KEYS_PER_RUN + 50;
 const KEY_INTERVAL: Duration = Duration::from_millis(5);
 
 /// Keys of the Vim styles: motions, operators, edits, modes, search, and
-/// text to type. Counts, macros (`q`, `@`), the command line (`:`), and
-/// closing the view (`Z`) are left out, so a run never runs away or ends.
+/// text to type. Counts, macros (`q`, `@`), and the command line (`:`) are
+/// in [`VIM_PHRASES`]; closing the view (`Z`) is left out, so a run never
+/// ends early.
 const VIM_KEYS: &[&str] = &[
     "h", "j", "k", "l", "w", "b", "e", "W", "B", "E", "0", "$", "^", "g", "G", "x", "X", "d", "c",
     "y", "p", "P", "u", "C-r", "o", "O", "i", "a", "A", "I", "r", "R", ".", "~", "J", ">", "<",
@@ -42,6 +46,45 @@ const VIM_KEYS: &[&str] = &[
     "{", "}", "(", ")", "\"", "C-w", "C-u", "C-d", "C-o", "C-a", "C-x", "<space>", "é", "中", "z",
     "<left>", "<right>", "<up>", "<down>", "<home>", "<end>",
 ];
+
+/// Whole commands mixed into the keys of the Vim styles: small counts,
+/// macros recorded whole that never call themselves (one that does runs to
+/// the editor's cap on replayed keys), ex commands, and text objects.
+const VIM_PHRASES: &[&str] = &[
+    "3",
+    "1 2",
+    "2 d",
+    "3 .",
+    "3 i a <esc>",
+    "<esc> q a x j q",
+    "<esc> q b A y <esc> k q",
+    "<esc> q c @ a . q",
+    "<esc> @ a",
+    "<esc> @ c",
+    "<esc> 3 @ b",
+    "<esc> @ @",
+    "<esc> @ :",
+    "<esc> : 2 <cr>",
+    "<esc> : d <cr>",
+    "<esc> : 1 , 3 m $ <cr>",
+    "<esc> : 2 t 0 <cr>",
+    "<esc> : % s / l / < / g <cr>",
+    "<esc> : s / $ / > <cr>",
+    "<esc> : g / a / d <cr>",
+    "<esc> : v / l / s / e / é <cr>",
+    "<esc> : % j <cr>",
+    "<esc> : % > <cr>",
+    "<esc> : % n o r m <space> x <cr>",
+    "<esc> : u <cr>",
+    "<esc> : r e d <cr>",
+    "<esc> d i t",
+    "<esc> v a t",
+    "<esc> d i (",
+    "<esc> c a w",
+];
+
+/// Of the picks a run makes from its keys, one in this many is a phrase.
+const PHRASE_ODDS: usize = 8;
 
 /// Keys of the Emacs style.
 const EMACS_KEYS: &[&str] = &[
@@ -116,14 +159,14 @@ impl Rng {
 // Functions
 // ========================================================================
 
-/// An editor in `style` with [`TEXT`] open in one view.
-fn open(style: EditingStyle) -> (Editor, ViewId) {
+/// An editor in `style` with `text` open in one view.
+fn open(style: EditingStyle, text: &str) -> (Editor, ViewId) {
     let options = EditorOptions {
         editing_style: style,
         ..EditorOptions::default()
     };
     let mut editor = Editor::new(options);
-    let document = editor.open_document(TEXT);
+    let document = editor.open_document(text);
     let view = editor.new_view(document).expect("the document is open");
     (editor, view)
 }
@@ -151,17 +194,28 @@ fn press(editor: &mut Editor, view: ViewId, key: Key, now: &mut Timestamp, trail
     }
 }
 
-/// Presses `KEYS_PER_RUN` keys of `keys` picked from `seed` in `editor`,
-/// and returns what was pressed.
-fn run(editor: &mut Editor, view: ViewId, keys: &[&str], seed: u64, now: &mut Timestamp) -> String {
+/// Makes `KEYS_PER_RUN` picks from `seed`, each a key of `keys` or now and
+/// then one of `phrases`, presses them in `editor`, and returns what was
+/// pressed.
+fn run(
+    editor: &mut Editor,
+    view: ViewId,
+    keys: &[&str],
+    phrases: &[&str],
+    seed: u64,
+    now: &mut Timestamp,
+) -> String {
     let mut rng = Rng::new(seed);
     let mut trail = format!("seed {seed}:");
     for _ in 0..KEYS_PER_RUN {
-        let token = keys[rng.below(keys.len())];
-        trail.push(' ');
-        trail.push_str(token);
-        let key = parse_key(token).expect("a key of the alphabet");
-        press(editor, view, key, now, &trail);
+        let is_phrase = !phrases.is_empty() && rng.below(PHRASE_ODDS) == 0;
+        let from = if is_phrase { phrases } else { keys };
+        for token in from[rng.below(from.len())].split(' ') {
+            trail.push(' ');
+            trail.push_str(token);
+            let key = parse_key(token).expect("a key of the alphabet");
+            press(editor, view, key, now, &trail);
+        }
     }
     // A pending key sequence times out.
     *now = *now + editor.options().key_timeout;
@@ -169,12 +223,13 @@ fn run(editor: &mut Editor, view: ViewId, keys: &[&str], seed: u64, now: &mut Ti
     trail
 }
 
-/// Random runs in `style` over `keys` never panic or lose the cursor.
-fn assert_survives(style: EditingStyle, keys: &[&str]) {
+/// Random runs in `style` on `text` over `keys` and `phrases` never panic or
+/// lose the cursor.
+fn assert_survives(style: EditingStyle, text: &str, keys: &[&str], phrases: &[&str]) {
     for seed in 0..RUNS {
-        let (mut editor, view) = open(style);
+        let (mut editor, view) = open(style, text);
         let mut now = Timestamp::default();
-        run(&mut editor, view, keys, seed, &mut now);
+        run(&mut editor, view, keys, phrases, seed, &mut now);
     }
 }
 
@@ -184,22 +239,32 @@ fn assert_survives(style: EditingStyle, keys: &[&str]) {
 
 #[test]
 fn test_random_keys_in_the_cherry_style_keep_the_cursor_in_the_text() {
-    assert_survives(EditingStyle::Cherry, VIM_KEYS);
+    assert_survives(EditingStyle::Cherry, TEXT, VIM_KEYS, VIM_PHRASES);
 }
 
 #[test]
 fn test_random_keys_in_the_vim_style_keep_the_cursor_in_the_text() {
-    assert_survives(EditingStyle::Vim, VIM_KEYS);
+    assert_survives(EditingStyle::Vim, TEXT, VIM_KEYS, VIM_PHRASES);
 }
 
 #[test]
 fn test_random_keys_in_the_emacs_style_keep_the_cursor_in_the_text() {
-    assert_survives(EditingStyle::Emacs, EMACS_KEYS);
+    assert_survives(EditingStyle::Emacs, TEXT, EMACS_KEYS, &[]);
 }
 
 #[test]
 fn test_random_keys_in_the_standard_style_keep_the_cursor_in_the_text() {
-    assert_survives(EditingStyle::Standard, STANDARD_KEYS);
+    assert_survives(EditingStyle::Standard, TEXT, STANDARD_KEYS, &[]);
+}
+
+#[test]
+fn test_random_vim_keys_on_right_to_left_text_keep_the_cursor_in_it() {
+    assert_survives(EditingStyle::Vim, BIDI_TEXT, VIM_KEYS, VIM_PHRASES);
+}
+
+#[test]
+fn test_random_standard_keys_on_right_to_left_text_keep_the_cursor_in_it() {
+    assert_survives(EditingStyle::Standard, BIDI_TEXT, STANDARD_KEYS, &[]);
 }
 
 #[test]
@@ -208,9 +273,9 @@ fn test_undo_takes_back_every_change_random_keys_made() {
     let undo = parse_key("u").expect("a key");
     for style in [EditingStyle::Cherry, EditingStyle::Vim] {
         for seed in 0..RUNS {
-            let (mut editor, view) = open(style);
+            let (mut editor, view) = open(style, TEXT);
             let mut now = Timestamp::default();
-            let trail = run(&mut editor, view, VIM_KEYS, seed, &mut now);
+            let trail = run(&mut editor, view, VIM_KEYS, VIM_PHRASES, seed, &mut now);
             // Out of Insert mode, a prompt, or Visual mode, back to Normal.
             for _ in 0..3 {
                 press(&mut editor, view, escape, &mut now, &trail);
