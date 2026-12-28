@@ -95,8 +95,8 @@ struct RowCount {
     before: Vec<usize>,
     /// What the count was made for.
     key: RowCountKey,
-    /// The rows each line takes, its concealed text hidden; none for a line
-    /// a fold hides.
+    /// The rows each line takes with the cursor on none of them, concealed
+    /// text hidden; none for a line a fold hides.
     rows: Vec<usize>,
 }
 
@@ -557,6 +557,15 @@ impl<'a> TextArea<'a> {
         self.line_chars(line)
             .take(column)
             .fold(0, |x, c| x + char_cells(c, x, tab))
+    }
+
+    /// This text area laid out as if the cursor were on none of its lines.
+    fn without_cursor(self) -> Self {
+        Self {
+            ended: None,
+            revealed: None,
+            ..self
+        }
     }
 
     /// This text area with the concealed text of line `line` shown.
@@ -1755,12 +1764,13 @@ impl View {
         let mut kept = self.row_count.borrow_mut();
         let count = match kept.take() {
             Some(count) if count.key == key => count,
-            _ => RowCount::of(&area.revealing(None), lines, key),
+            _ => RowCount::of(&area.without_cursor(), lines, key),
         };
         let mut top = self.scroll.row + count.before[self.scroll.line.min(lines)];
         let mut total = count.before[lines];
-        // The cursor's line shows its concealed text: its rows are counted
-        // again, the one line laid out each time.
+        // The cursor's line shows its concealed text and may have a row for
+        // the cursor after it: its rows are counted again, the one line laid
+        // out each time.
         if let Some(line) = area.revealed
             && let Some(&hidden) = count.rows.get(line).filter(|&&rows| rows > 0)
         {

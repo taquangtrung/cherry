@@ -1020,6 +1020,22 @@ mod tests {
     }
 
     #[test]
+    fn test_the_rows_counted_drop_the_end_row_once_the_cursor_leaves_it() {
+        let mut harness = wrapping("0123456789|\nab", EditingStyle::Standard);
+        let total = |harness: &Harness| {
+            harness
+                .editor
+                .view_rows(harness.view)
+                .map(|rows| rows.total)
+        };
+        assert_eq!(total(&harness), Some(3));
+        harness.keys("<down>");
+        assert_eq!(total(&harness), Some(2), "one row a line again");
+        harness.keys("<up> <end>");
+        assert_eq!(total(&harness), Some(3));
+    }
+
+    #[test]
     fn test_ctrl_with_an_arrow_goes_a_word_the_way_it_points() {
         let words = "|\u{5d0}\u{5d1} \u{5d2}\u{5d3} \u{5d4}";
         for style in [
