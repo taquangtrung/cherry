@@ -245,6 +245,9 @@ pub struct View {
     rest: Option<CursorRest>,
     /// The first character of a digraph waiting for its second.
     digraph_start: Option<char>,
+    /// Whether the prefix argument being typed is negative, in the Emacs
+    /// style.
+    negative_argument: bool,
     /// Whether the extra cursors change every occurrence of a word at once,
     /// to drop when Insert mode is left.
     changing_occurrences: bool,
@@ -874,6 +877,7 @@ impl View {
             row_count: RefCell::new(None),
             digraph_start: None,
             escape_meta: false,
+            negative_argument: false,
             universal_argument: None,
             undo_step_command: None,
             replace_from: None,
@@ -2003,6 +2007,17 @@ impl View {
     /// Takes the first character of a digraph half typed.
     pub(crate) fn take_digraph_start(&mut self) -> Option<char> {
         self.digraph_start.take()
+    }
+
+    /// Makes the prefix argument being typed negative, or positive when it
+    /// is negative already.
+    pub(crate) fn flip_argument_sign(&mut self) {
+        self.negative_argument = !self.negative_argument;
+    }
+
+    /// Takes whether the prefix argument typed is negative.
+    pub(crate) fn take_negative_argument(&mut self) -> bool {
+        mem::take(&mut self.negative_argument)
     }
 
     /// Notes whether an Escape waits to give the next key Meta.

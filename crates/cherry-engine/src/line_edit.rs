@@ -203,6 +203,32 @@ pub(crate) fn cycle_spacing(cx: &mut CommandContext<'_>) {
     run_in_view(cx, LineCommand::CycleSpacing);
 }
 
+/// `M-- C-k`: kills from the start of the line as many lines up as the
+/// count to the cursor.
+pub(crate) fn kill_prev_lines(cx: &mut CommandContext<'_>) {
+    let document = cx.editor.document_of(cx.view);
+    let cursor = cx.editor.view_ref(cx.view).cursor();
+    let line = line_of(document, cursor).saturating_sub(cx.count_or_one());
+    let start = start_of_line(document, line);
+    let change = killed(document, start..cursor, KillDirection::Backward);
+    apply_line_change(cx, change);
+}
+
+/// `M-- M-c`: capitalizes the words before the cursor.
+pub(crate) fn capitalize_words_before(cx: &mut CommandContext<'_>) {
+    recase_words_before(cx, Case::Capitalize);
+}
+
+/// `M-- M-l`: puts the words before the cursor in lowercase.
+pub(crate) fn downcase_words_before(cx: &mut CommandContext<'_>) {
+    recase_words_before(cx, Case::Lower);
+}
+
+/// `M-- M-u`: puts the words before the cursor in uppercase.
+pub(crate) fn upcase_words_before(cx: &mut CommandContext<'_>) {
+    recase_words_before(cx, Case::Upper);
+}
+
 /// `M->` in Insert mode.
 pub(crate) fn document_end(cx: &mut CommandContext<'_>) {
     run_in_view(cx, LineCommand::DocumentEnd);
@@ -364,9 +390,19 @@ fn killed(document: &Document, range: Range<usize>, direction: KillDirection) ->
 /// the `case`, the cursor after it.
 fn recased(document: &Document, cursor: usize, case: Case) -> LineChange {
     let end = forward_word_end(document, cursor);
+    let text = recased_text(document, cursor..end, case);
+    LineChange {
+        cursor: cursor + text.chars().count(),
+        edit: Some(Edit::new(cursor..end, text)),
+        kill: None,
+    }
+}
+
+/// The text of `range`, which holds one word, in the `case`.
+fn recased_text(document: &Document, range: Range<usize>, case: Case) -> String {
     let mut text = String::new();
     let mut seen_word = false;
-    for c in document.slice(cursor..end).chars() {
+    for c in document.slice(range).chars() {
         let is_word = c.is_alphanumeric();
         let upper = match case {
             Case::Capitalize => is_word && !seen_word,
@@ -380,12 +416,33 @@ fn recased(document: &Document, cursor: usize, case: Case) -> LineChange {
         }
         seen_word |= is_word;
     }
-    let len = text.chars().count();
-    LineChange {
-        cursor: cursor + len,
-        edit: Some(Edit::new(cursor..end, text)),
-        kill: None,
+    text
+}
+
+/// Gives the words before the cursor, as many as the count, the `case`,
+/// the cursor staying where it is in the text.
+fn recase_words_before(cx: &mut CommandContext<'_>, case: Case) {
+    let document = cx.editor.document_of(cx.view);
+    let cursor = cx.editor.view_ref(cx.view).cursor();
+    let start = (0..cx.count_or_one()).try_fold(cursor, |at, _| {
+        let start = backward_word_start(document, at);
+        // Stop counting at the start of the document.
+        if start == at { Err(at) } else { Ok(start) }
+    });
+    let start = start.unwrap_or_else(|first| first);
+    let mut text = String::new();
+    let mut at = start;
+    while at < cursor {
+        let end = forward_word_end(document, at).min(cursor);
+        text.push_str(&recased_text(document, at..end, case));
+        at = end;
     }
+    let change = LineChange {
+        cursor: start + text.chars().count(),
+        edit: Some(Edit::new(start..cursor, text)),
+        kill: None,
+    };
+    apply_line_change(cx, change);
 }
 
 /// The change of `C-t`, as the module documentation describes.
@@ -495,8 +552,8 @@ fn spaced(document: &Document, cursor: usize) -> LineChange {
 /// Plans `command` at the primary cursor of the view and applies it, once
 /// per count: the edit as one undo step (or part of the insert session),
 /// the cursor moved, the kill recorded in the kill ring. With a count,
-/// `C-k` kills that many whole lines instead, as Emacs's kill-line does
-/// with an argument. In a read-only document, an edit is refused before
+/// `C-k` kills that many whole lines instead, and back to the start of the
+/// line with a count of zero, as Emacs's kill-line does with an argument. In a read-only document, an edit is refused before
 /// anything is killed or moved.
 fn run_in_view(cx: &mut CommandContext<'_>, command: LineCommand) {
     if command == LineCommand::KillLine
@@ -504,6 +561,11 @@ fn run_in_view(cx: &mut CommandContext<'_>, command: LineCommand) {
     {
         let document = cx.editor.document_of(cx.view);
         let cursor = cx.editor.view_ref(cx.view).cursor();
+        if lines == 0 {
+            let start = line_start(document, cursor);
+            let change = killed(document, start..cursor, KillDirection::Backward);
+            return apply_line_change(cx, change);
+        }
         let target = line_of(document, cursor).saturating_add(lines);
         let end = match target < document.len_lines() {
             true => start_of_line(document, target),

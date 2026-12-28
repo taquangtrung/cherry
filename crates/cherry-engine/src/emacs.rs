@@ -10,11 +10,17 @@
 //! completes the name. `M-5` (or `ESC 5`) gives an argument too, as a
 //! digit after `C-u` does.
 //!
+//! `M--` (or `-` right after `C-u`) makes the argument negative, one when
+//! no digit follows: a command then does what its opposite does
+//! ([`OPPOSITES`]), so `M-- M-d` kills the word before the cursor and
+//! `M-- M-u` puts that word in uppercase. A command with no opposite does
+//! nothing and says so.
+//!
 //! [`EditingStyle::Emacs`]: crate::EditingStyle::Emacs
 
 use crate::keys::{Key, KeyCode, Mods};
 
-use super::command::CommandContext;
+use super::command::{CommandContext, CommandId};
 use super::editor::{Editor, ViewId};
 use super::prompt::{self, PromptKind};
 use super::view::UniversalArgument;
@@ -25,6 +31,42 @@ use super::view::UniversalArgument;
 
 /// The count `C-u` gives, and multiplies by for each `C-u` more.
 const UNIVERSAL_FACTOR: usize = 4;
+
+/// The commands a negative argument turns into each other.
+const OPPOSITES: &[(&str, &str)] = &[
+    ("back_char", "forward_char"),
+    ("back_to_word_start", "forward_to_word_end"),
+    ("delete_left", "delete_right"),
+    ("kill_prev_word", "kill_word"),
+    ("left_or_selection_start", "right_or_selection_end"),
+    ("next_completion_or_down", "prev_completion_or_up"),
+    ("next_sexp", "prev_sexp"),
+    ("page_down", "page_up"),
+    ("select_down", "select_up"),
+    ("select_left", "select_right"),
+    ("select_to_word_end", "select_to_word_start"),
+    ("up_sexp_backward", "up_sexp_forward"),
+    ("word_left", "word_right"),
+];
+
+/// The commands with a form of their own for a negative argument.
+const BACKWARD_FORMS: &[(&str, &str)] = &[
+    ("capitalize_word", "capitalize_prev_word"),
+    ("kill_line", "kill_prev_lines"),
+    ("lowercase_word", "lowercase_prev_word"),
+    ("uppercase_word", "uppercase_prev_word"),
+];
+
+/// The commands that run whatever the argument: those that give up what
+/// is under way.
+const UNSIGNED: &[&str] = &["cancel_completion", "exit_insert"];
+
+/// The command that gives an argument, which keeps the sign of the one
+/// typed before it.
+const UNIVERSAL_ARGUMENT: &str = "universal_argument";
+
+/// The key that makes an argument negative.
+const MINUS: char = '-';
 
 /// The radix of the digits of a prefix argument.
 const DECIMAL: u32 = 10;
@@ -67,6 +109,62 @@ pub(crate) fn translate_escape(editor: &mut Editor, view: ViewId, key: Key) -> O
         return None;
     }
     Some(key)
+}
+
+/// The command `id` stands for in `view` after a negative argument, if one
+/// was typed: its opposite, or `None` with a notice when it has none.
+pub(crate) fn signed_command(
+    editor: &mut Editor,
+    view: ViewId,
+    id: CommandId,
+) -> Option<CommandId> {
+    let state = editor.view_mut(view);
+    if !state.take_negative_argument() {
+        return Some(id);
+    }
+    // Emacs reads `M-- 0` as `M--`.
+    if state.count() == Some(0) {
+        *state.count_mut() = None;
+    }
+    if id.as_str() == UNIVERSAL_ARGUMENT {
+        state.flip_argument_sign();
+        return Some(id);
+    }
+    if UNSIGNED.contains(&id.as_str()) {
+        return Some(id);
+    }
+    let there = OPPOSITES.iter().chain(BACKWARD_FORMS);
+    let back = OPPOSITES.iter().map(|(one, other)| (other, one));
+    let found = there
+        .map(|(one, other)| (one, other))
+        .chain(back)
+        .find(|(one, _)| **one == id.as_str());
+    if found.is_none() {
+        editor.error(format!("{id} takes no negative argument"));
+    }
+    found.map(|(_, opposite)| CommandId::from(*opposite))
+}
+
+/// Takes `key` as the sign of the prefix argument in `view`: `M--`, or `-`
+/// after `C-u` or `M--` with no digit typed since; returns whether it did.
+pub(crate) fn take_argument_sign(editor: &mut Editor, view: ViewId, key: Key) -> bool {
+    let state = editor.view_mut(view);
+    let may_be_bare = match state.universal_argument() {
+        Some(UniversalArgument::Digits) => state.count().is_none(),
+        Some(UniversalArgument::Fresh) => true,
+        None => false,
+    };
+    let is_sign = key.code == KeyCode::Char(MINUS)
+        && (key.mods == Mods::ALT || (key.mods == Mods::NONE && may_be_bare));
+    if !is_sign || !state.pending_keys().is_empty() {
+        return false;
+    }
+    if state.universal_argument() != Some(UniversalArgument::Digits) {
+        *state.count_mut() = None;
+    }
+    state.flip_argument_sign();
+    state.set_universal_argument(Some(UniversalArgument::Digits));
+    true
 }
 
 /// Takes `key` as a digit of the prefix argument in `view`, as `M-5` or
@@ -265,6 +363,55 @@ mod tests {
         assert_eq!(harness.marked(), "abcdefghijkl|mnop");
         harness.keys("<esc> 3 x");
         assert_eq!(harness.marked(), "abcdefghijklxxx|mnop", "ESC 3 is M-3");
+    }
+
+    #[test]
+    fn test_a_negative_argument_runs_the_opposite_as_emacs_does() {
+        // What GNU Emacs does with each, from the same text.
+        for (keys, after) in [
+            ("M-- C-f", "one two t|hree four five"),
+            ("C-u - 2 C-f", "one two |three four five"),
+            ("M-5 M-- C-f", "one t|wo three four five"),
+            ("M-- M-- C-f", "one two thr|ee four five"),
+            ("M-- - C-f", "one two thr|ee four five"),
+            ("M-- C-u C-f", "one tw|o three four five"),
+            ("C-u - 0 C-f", "one two t|hree four five"),
+            ("M-- C-b", "one two thr|ee four five"),
+            ("M-- C-d", "one two t|ree four five"),
+            ("M-- M-d", "one two |ree four five"),
+            ("M-- M-u", "one two TH|ree four five"),
+            ("M-- M-2 M-c", "one Two Th|ree four five"),
+            ("M-- 2 M-c", "one Two Th|ree four five"),
+        ] {
+            let mut harness = emacs("one two th|ree four five");
+            harness.keys(keys);
+            assert_eq!(harness.marked(), after, "{keys}");
+        }
+    }
+
+    #[test]
+    fn test_c_k_kills_back_with_a_negative_argument_or_zero() {
+        for (keys, after) in [
+            ("M-- C-k", "a1\n|y z\nd4"),
+            ("M-- M-2 C-k", "|y z\nd4"),
+            ("M-- M-9 C-k", "|y z\nd4"),
+            ("M-0 C-k", "a1\nb2\n|y z\nd4"),
+            ("M-0 C-k C-y", "a1\nb2\nc3 x|y z\nd4"),
+        ] {
+            let mut harness = emacs("a1\nb2\nc3 x|y z\nd4");
+            harness.keys(keys);
+            assert_eq!(harness.marked(), after, "{keys}");
+        }
+    }
+
+    #[test]
+    fn test_a_negative_argument_is_refused_where_it_means_nothing() {
+        let mut harness = emacs("|one two");
+        harness.keys("M-- x C-u - C-t");
+        assert_eq!(harness.marked(), "|one two");
+        assert_eq!(harness.requests().len(), 2, "each said so");
+        harness.keys("C-f - M-5 -");
+        assert_eq!(harness.marked(), "o------|ne two", "and is spent");
     }
 
     #[test]

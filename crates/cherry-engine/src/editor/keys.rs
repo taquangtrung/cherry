@@ -276,6 +276,7 @@ impl Editor {
         state.resolver_mut().reset();
         *state.count_mut() = None;
         *state.register_mut() = None;
+        state.take_negative_argument();
         self.command_seq += 1;
         command(&mut CommandContext {
             count,
@@ -476,7 +477,10 @@ impl Editor {
             },
             false => key,
         };
-        if is_emacs_insert && emacs::take_digit_argument(self, view, key) {
+        if is_emacs_insert
+            && (emacs::take_argument_sign(self, view, key)
+                || emacs::take_digit_argument(self, view, key))
+        {
             return Handled::Consumed;
         }
         let state = &mut self.views[view];
@@ -557,7 +561,15 @@ impl Editor {
             self.views[view].set_universal_argument(None);
         }
         match resolution {
-            Resolution::Matched(matched) => {
+            Resolution::Matched(mut matched) => {
+                match emacs::signed_command(self, view, matched.command) {
+                    Some(command) => matched.command = command,
+                    None => {
+                        let state = &mut self.views[view];
+                        *state.count_mut() = None;
+                        return Handled::Consumed;
+                    }
+                }
                 let state = &mut self.views[view];
                 let typed = state.count_mut().take();
                 let selected = state.register_mut().take();
@@ -593,6 +605,7 @@ impl Editor {
                 let single_line = self.shows_single_line(view);
                 let state = &mut self.views[view];
                 let typed_count = state.count_mut().take();
+                let is_negative = state.take_negative_argument();
                 let had_prefix = typed_count.is_some();
                 let had_prefix = state.register_mut().take().is_some() || had_prefix;
                 let mode = state.mode();
@@ -621,6 +634,12 @@ impl Editor {
                 let Some(typed) = typed else {
                     return Handled::Ignored;
                 };
+                if is_negative {
+                    self.error(format!(
+                        "{typed} cannot be typed a negative number of times"
+                    ));
+                    return Handled::Consumed;
+                }
                 let mut buffer = [0; 4];
                 let text = typed.encode_utf8(&mut buffer);
                 match mode {
@@ -699,7 +718,8 @@ fn count_digit(view: &View, key: Key) -> Option<usize> {
         return None;
     };
     let digit = c.to_digit(COUNT_RADIX)?;
-    let starts_or_continues = digit != 0 || view.count().is_some();
+    let starts_or_continues =
+        digit != 0 || view.count().is_some() || view.universal_argument().is_some();
     let takes_digits = view.universal_argument().is_some()
         || !matches!(
             view.mode(),

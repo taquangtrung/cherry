@@ -158,6 +158,10 @@ pub(crate) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         prompt::cancel,
     ),
     (
+        CommandInfo::new("capitalize_prev_word", "Edit: Capitalize Previous Word"),
+        line_edit::capitalize_words_before,
+    ),
+    (
         CommandInfo::new("capitalize_word", "Edit: Capitalize Word"),
         line_edit::capitalize_word,
     ),
@@ -573,6 +577,10 @@ pub(crate) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
         line_edit::kill_line,
     ),
     (
+        CommandInfo::new("kill_prev_lines", "Edit: Kill Previous Lines"),
+        line_edit::kill_prev_lines,
+    ),
+    (
         CommandInfo::new("kill_prev_word", "Edit: Kill Previous Word").keys_only(),
         line_edit::backward_kill_word,
     ),
@@ -611,6 +619,10 @@ pub(crate) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("lowercase_operator", "Edit: Lowercase Operator").keys_only(),
         operator::lowercase_operator,
+    ),
+    (
+        CommandInfo::new("lowercase_prev_word", "Edit: Lowercase Previous Word"),
+        line_edit::downcase_words_before,
     ),
     (
         CommandInfo::new("lowercase_word", "Edit: Lowercase Word").keywords(&["downcase"]),
@@ -1265,6 +1277,10 @@ pub(crate) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("uppercase_operator", "Edit: Uppercase Operator").keys_only(),
         operator::uppercase_operator,
+    ),
+    (
+        CommandInfo::new("uppercase_prev_word", "Edit: Uppercase Previous Word"),
+        line_edit::upcase_words_before,
     ),
     (
         CommandInfo::new("uppercase_word", "Edit: Uppercase Word").keywords(&["upcase"]),
