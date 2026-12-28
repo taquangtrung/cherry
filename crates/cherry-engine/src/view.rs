@@ -33,7 +33,7 @@ use super::command::{CommandId, PendingChar};
 use super::completion::{AutoWait, Completion, CompletionWait};
 use super::cursors::ExtraCursors;
 use super::decoration::Decorations;
-use super::document::{Document, Position, last_line, line_count, start_of_line};
+use super::document::{Document, Position, last_line, line_count, line_end, start_of_line};
 use super::editor::DocumentId;
 use super::fold::Folds;
 use super::mark::JumpList;
@@ -404,6 +404,9 @@ pub(crate) struct TextArea<'a> {
     pub decorations: &'a Decorations,
     /// The document laid out.
     pub document: &'a Document,
+    /// The line the cursor is at the end of, which gets a row for it when
+    /// its last one is full.
+    pub ended: Option<usize>,
     /// The folds of the view; the lines a closed one hides take no rows.
     pub folds: &'a Folds,
     /// The cells left of the text taken by the gutter: the host's lanes,
@@ -449,6 +452,7 @@ impl<'a> TextArea<'a> {
         Self {
             decorations,
             document,
+            ended: None,
             folds: &NO_FOLDS,
             gutter_width,
             options,
@@ -628,6 +632,9 @@ impl<'a> TextArea<'a> {
             .decorations
             .virtual_lines_after(self.document, line)
             .len();
+        if self.ended == Some(line) {
+            layout.open_end_row();
+        }
         layout.push_virtual_rows(virtual_lines);
         layout
     }
@@ -1348,6 +1355,7 @@ impl View {
             .filter(|_| matches!(self.mode, Mode::Insert | Mode::Replace))
             .map(|text| (cursor, text));
         TextArea {
+            ended: line.filter(|_| line_end(document, cursor) == cursor),
             folds,
             preedit,
             ..TextArea::new(document, decorations, options, self.cols).revealing(line)

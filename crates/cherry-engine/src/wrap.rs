@@ -332,6 +332,24 @@ impl<'a> LineLayout<'a> {
         Some(columns)
     }
 
+    /// Adds a row for the cursor at the end of the line when the line's
+    /// last row is full, so it has a cell of its own instead of covering
+    /// the last cluster. Called before [`LineLayout::push_virtual_rows`].
+    pub(crate) fn open_end_row(&mut self) {
+        let Some(wrap_width) = self.wrap_width else {
+            return;
+        };
+        let last = &self.rows[self.text_rows - 1];
+        let is_full = match self.is_aligned {
+            true => last.glyphs.iter().any(|glyph| glyph.x == 0),
+            false => !last.glyphs.is_empty() && last.width >= wrap_width,
+        };
+        if is_full {
+            self.start_row();
+            self.text_rows += 1;
+        }
+    }
+
     /// Adds `count` rows of virtual lines after the text's.
     pub(crate) fn push_virtual_rows(&mut self, count: usize) {
         for index in 0..count {
@@ -412,7 +430,8 @@ impl<'a> LineLayout<'a> {
     /// The cell a cursor at char offset `column` of the line is shown in.
     /// An offset inside a cluster shows on the cluster; one at or past the
     /// end of the line shows just after the last cluster, kept on the last
-    /// cell of a wrapped row that is full.
+    /// cell of a wrapped row that is full and has no row opened after it
+    /// ([`LineLayout::open_end_row`]).
     pub(crate) fn locate(&self, column: usize) -> RowCell {
         for (row, cells) in self.rows.iter().enumerate() {
             let glyph = cells
@@ -426,7 +445,9 @@ impl<'a> LineLayout<'a> {
         let row = self.text_rows.max(1) - 1;
         if self.is_aligned {
             let leftmost = self.rows[row].glyphs.iter().map(|glyph| glyph.x).min();
-            let x = leftmost.unwrap_or(0).saturating_sub(1);
+            // On a row of its own, the end is where the row starts.
+            let right = self.wrap_width.unwrap_or(0).saturating_sub(self.indent);
+            let x = leftmost.unwrap_or(right).saturating_sub(1);
             return RowCell { row, x };
         }
         let end = self.rows[row].width;

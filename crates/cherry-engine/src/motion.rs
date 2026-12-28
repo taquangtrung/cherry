@@ -967,4 +967,22 @@ mod tests {
             "left of a line is its end"
         );
     }
+
+    #[test]
+    fn test_the_end_of_a_full_row_has_a_cell_of_its_own() {
+        let mut harness = wrapping("0123456789|\nab", EditingStyle::Standard);
+        assert_eq!(painted_cursor(&harness), (0, 1), "on a row after it");
+        harness.keys("<left>");
+        assert_eq!(painted_cursor(&harness), (9, 0));
+        harness.keys("<right> <down>");
+        assert_eq!(harness.marked(), "0123456789\nab|");
+        assert_eq!(painted_cursor(&harness), (2, 1), "the row went with it");
+        harness.keys("<up> <end> x");
+        assert_eq!(harness.marked(), "0123456789x|\nab");
+        assert_eq!(painted_cursor(&harness), (1, 1));
+
+        let letters = "\u{5d0}".repeat(10);
+        let harness = wrapping(&format!("{letters}|"), EditingStyle::Standard);
+        assert_eq!(painted_cursor(&harness), (9, 1), "on the right, in Hebrew");
+    }
 }
