@@ -408,6 +408,8 @@ impl Application for Bars {
             .min()
     }
 
+    // Copyable in misty 0.0.4, not in the versions after it.
+    #[allow(clippy::clone_on_copy)]
     fn access_action(
         &mut self,
         cx: &mut AppContext<'_, ()>,
@@ -420,8 +422,9 @@ impl Application for Bars {
             return;
         }
         let menus = [
-            self.app_menu.access_action(APP_MENU_FOCUS, action),
-            self.context_menu.access_action(CONTEXT_MENU_FOCUS, action),
+            self.app_menu.access_action(APP_MENU_FOCUS, action.clone()),
+            self.context_menu
+                .access_action(CONTEXT_MENU_FOCUS, action.clone()),
         ];
         for response in menus {
             if let MenuResponse::Activated(id) = response {
@@ -431,7 +434,7 @@ impl Application for Bars {
         }
         match self
             .title_bar
-            .access_action(TITLE_BAR, action, &mut cx.event_cx(window))
+            .access_action(TITLE_BAR, action.clone(), &mut cx.event_cx(window))
         {
             TitleBarResponse::Close => cx.exit(),
             // The tabs are a strip of their own here, not the bar's, and
