@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [check, test, features, doc]
+        target: [check, test, features, doc, misty, tuity, facade, gui-check]
     steps:
       - uses: actions/checkout@v4
       # rustup installs the toolchain `rust-toolchain.toml` pins, with

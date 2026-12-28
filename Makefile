@@ -1,7 +1,8 @@
 # Day-to-day targets. CI runs `make check`, `make test`, `make features`,
-# and `make doc` on every pull request and when started by hand; `make ci`
-# runs all four locally.
-.PHONY: build test lint fmt check features doc ci gui gui-check misty facade publish-checks pre-publish publish clean
+# `make doc`, and the adapters' `make misty`, `make tuity`, `make facade`, and
+# `make gui-check` on every pull request and when started by hand; `make ci`
+# runs them all locally.
+.PHONY: build test lint fmt check features doc ci gui gui-check misty tuity facade publish-checks pre-publish publish clean
 
 # Each feature a host may turn on alone; `make test` covers them together.
 FEATURES := serde syntax-engine syntax-json syntax-markdown syntax-python syntax-rust syntax-textmate syntax-toml
@@ -54,6 +55,13 @@ misty:
 	cargo clippy -p cherry-misty --all-targets --all-features -- -D warnings
 	cargo test -p cherry-misty --all-features
 
+# Cherry on tuity, a crate of its own (`cherry-tuity`), as `misty` above.
+tuity:
+	cargo fmt -p cherry-tuity --check
+	cargo clippy -p cherry-tuity --all-targets -- -D warnings
+	cargo test -p cherry-tuity
+	RUSTDOCFLAGS="-D warnings" cargo doc -p cherry-tuity --no-deps
+
 # The crate apps add (`cherry`), which only re-exports: built with no
 # toolkit, as an app on another toolkit takes it, and with every feature,
 # its docs too.
@@ -66,15 +74,11 @@ doc:
 	RUSTDOCFLAGS="-D warnings" cargo doc -p cherry-engine --no-deps
 
 # Everything CI checks, in one run: a pass here is a pass there.
-ci: check test features doc
+ci: check test features doc misty tuity facade gui-check
 
 # Where `pre-publish` records the commit it passed on. The tree must be clean
 # to get there, so the commit names exactly what was checked.
 PRE_PUBLISH_PASSED := target/pre-publish-passed
-
-# What a release checks: everything CI checks on the engine, plus the two
-# crates published beside it.
-RELEASE_CHECKS := ci misty facade
 
 # What both `pre-publish` and `publish` check first: no uncommitted changes
 # and a version not tagged yet.
@@ -85,7 +89,7 @@ publish-checks:
 # Everything short of publishing: the release checks, then every published
 # crate packaged and built as crates.io would, without uploading.
 pre-publish: publish-checks
-	$(MAKE) $(RELEASE_CHECKS)
+	$(MAKE) ci
 	cargo publish --workspace --dry-run
 	git rev-parse HEAD > $(PRE_PUBLISH_PASSED)
 	@echo "Dry run passed: Cherry $(VERSION) is ready to publish; nothing was uploaded."
@@ -99,9 +103,9 @@ publish: publish-checks
 	@if [ "$$(cat $(PRE_PUBLISH_PASSED) 2>/dev/null)" = "$$(git rev-parse HEAD)" ]; then \
 		echo "pre-publish passed on this commit: skipping the checks."; \
 	else \
-		$(MAKE) $(RELEASE_CHECKS); \
+		$(MAKE) ci; \
 	fi
-	@read -p "Publish cherry-engine, cherry-misty, and cherry $(VERSION) to crates.io? [y/N] " answer && [ "$$answer" = y ]
+	@read -p "Publish cherry-engine, cherry-misty, cherry-tuity, and cherry $(VERSION) to crates.io? [y/N] " answer && [ "$$answer" = y ]
 	cargo publish --workspace
 	git tag -a "v$(VERSION)" -m "Cherry $(VERSION)"
 	git push origin "v$(VERSION)"
