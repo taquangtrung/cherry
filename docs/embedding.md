@@ -6,7 +6,7 @@ The terminal example in `crates/cherry-engine/examples/term.rs` is a complete ho
 
 ## Setup
 
-Add `cherry` with its default features off (`cargo add cherry --no-default-features`), and with its `syntax` feature for highlighting. (An app built on misty keeps the default `misty` feature instead, and draws the editor with `cherry::misty::EditorView`.) Make one `Editor` with your `EditorOptions`, open each document from its text, and make a view per window that shows one:
+Add `cherry` with its default features off (`cargo add cherry --no-default-features`), and with its `syntax` feature for highlighting. (An app built on misty keeps the default `misty` feature instead, and draws the editor with `cherry::misty::EditorView`; one built on the tuity terminal UI library adds the `tuity` feature and draws it with `cherry::tuity::EditorView`.) Make one `Editor` with your `EditorOptions`, open each document from its text, and make a view per window that shows one:
 
 ```rust
 use cherry::{Editor, EditorOptions};

@@ -631,6 +631,7 @@ version = "0.0.4"
 dependencies = [
  "cherry-engine",
  "cherry-misty",
+ "cherry-tuity",
 ]
 
 [[package]]

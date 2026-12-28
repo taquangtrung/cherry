@@ -1,6 +1,6 @@
 [package]
 name = "cherry"
-description = "Cherry Editor, an embeddable text editor: the Vim grammar where you navigate and Emacs editing where you type, or strict Vim, Emacs, or desktop keys; ready-made on the misty GUI framework, or painted by any toolkit."
+description = "Cherry Editor, an embeddable text editor: the Vim grammar where you navigate and Emacs editing where you type, or strict Vim, Emacs, or desktop keys; ready-made on the misty GUI framework or the tuity terminal UI library, or painted by any toolkit."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -46,7 +46,10 @@ syntax-rust = ["syntax-engine", "cherry-engine/syntax-rust", "cherry-misty?/synt
 syntax-toml = ["syntax-engine", "cherry-engine/syntax-toml", "cherry-misty?/syntax-toml"]
 # TextMate highlighting of every other language, through syntactic.
 syntax-textmate = ["cherry-engine/syntax-textmate", "cherry-misty?/syntax-textmate"]
+# Cherry on the tuity terminal UI library, as `cherry::tuity`.
+tuity = ["dep:cherry-tuity"]
 
 [dependencies]
 cherry-engine = { workspace = true }
 cherry-misty = { workspace = true, optional = true }
+cherry-tuity = { workspace = true, optional = true }

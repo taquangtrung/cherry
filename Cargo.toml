@@ -1,12 +1,13 @@
 # The editor and the crates built on it. Each is a crate of its own, so the
 # library's builds and tests never compile a toolkit:
 #
-# - `crates/cherry`: the crate apps add, re-exporting the two below; its
-#   default `misty` feature adds `cherry-misty` (`make facade`).
+# - `crates/cherry`: the crate apps add, re-exporting the ones below; its
+#   default `misty` feature adds `cherry-misty`, its `tuity` feature
+#   `cherry-tuity` (`make facade`).
 # - `crates/cherry-engine`: the editor engine, toolkit-free.
 # - `crates/cherry-misty`: Cherry on the misty GUI framework (`make misty`).
 # - `crates/cherry-tuity`: Cherry on the tuity terminal UI library
-#   (`cargo test -p cherry-tuity`).
+#   (`make tuity`).
 # - `examples/cherry-egui`: a GUI host on egui, an example never published
 #   (`make gui`).
 #
@@ -31,6 +32,7 @@ repository = "https://github.com/taquangtrung/cherry"
 cherry = { version = "0.0.4", path = "crates/cherry", default-features = false }
 cherry-engine = { version = "0.0.4", path = "crates/cherry-engine" }
 cherry-misty = { version = "0.0.4", path = "crates/cherry-misty" }
+cherry-tuity = { version = "0.0.4", path = "crates/cherry-tuity" }
 eframe = { version = "0.37", default-features = false, features = ["clipboard", "default_fonts", "glow", "wayland", "x11"] }
 misty = "0.0.4"
 tuity = "0.0.1"

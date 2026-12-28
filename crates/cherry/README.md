@@ -4,6 +4,7 @@ Cherry Editor is an embeddable text editor for Rust applications: the Vim gramma
 
 - The editor itself, toolkit-free, at the top: `cherry::Editor`, `cherry::keys`, `cherry::markup`, and the rest, from [`cherry-engine`](https://github.com/taquangtrung/cherry/tree/main/crates/cherry-engine).
 - `cherry::misty`, with the default `misty` feature: the editor as a widget of the [misty](https://github.com/taquangtrung/misty) GUI framework, from [`cherry-misty`](https://github.com/taquangtrung/cherry/tree/main/crates/cherry-misty).
+- `cherry::tuity`, with the `tuity` feature: the editor as a widget of the [tuity](https://crates.io/crates/tuity) terminal UI library, from [`cherry-tuity`](https://github.com/taquangtrung/cherry/tree/main/crates/cherry-tuity).
 
 > Status: early. The API may change between versions.
 
@@ -12,11 +13,13 @@ Cherry Editor is an embeddable text editor for Rust applications: the Vim gramma
 ```bash
 # Cherry on the misty GUI framework, with TextMate highlighting, the default:
 cargo add cherry
-# Cherry alone, for an app on any other toolkit or in a terminal:
+# Cherry on the tuity terminal UI library:
+cargo add cherry --no-default-features --features tuity
+# Cherry alone, for an app on any other toolkit:
 cargo add cherry --no-default-features
 ```
 
-On misty, the app owns one `Editor` and draws each of its views with a `cherry::misty::EditorView`:
+On misty, the app owns one `Editor` and draws each of its views with a `cherry::misty::EditorView` (on tuity, a `cherry::tuity::EditorView`):
 
 ```rust
 use cherry::misty::EditorView;
@@ -42,6 +45,7 @@ Any other host feeds the editor keys and paints the rows it produces itself; the
 | `syntax` | The `syntax` module: tree-sitter highlighting and text objects with all five bundled grammars, drawn in the theme's syntax colors on misty. |
 | `syntax-json`, `syntax-markdown`, `syntax-python`, `syntax-rust`, `syntax-toml` | One bundled grammar each, with the `syntax` module. |
 | `syntax-engine` | The `syntax` module without a bundled grammar, for an app that brings its own. |
+| `tuity` | `cherry::tuity`: the editor as a tuity widget, tuity's keys resolved by Cherry's keymap. |
 
 ## License
 

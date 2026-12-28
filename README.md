@@ -9,13 +9,15 @@ Cherry Editor is an embeddable text editor for Rust applications. Its own editin
 ```bash
 # Cherry on the misty GUI framework, with TextMate highlighting, the default:
 cargo add cherry
-# Cherry alone, for an app on any other toolkit or in a terminal:
+# Cherry on the tuity terminal UI library:
+cargo add cherry --no-default-features --features tuity
+# Cherry alone, for an app on any other toolkit:
 cargo add cherry --no-default-features
 # either, with tree-sitter highlighting and text objects:
 cargo add cherry --features syntax
 ```
 
-An app built on the [misty](https://github.com/taquangtrung/misty) GUI framework needs no host code of its own: `cherry::misty` resolves misty's keys with Cherry's keymap and shows the editor as a misty widget, `cherry::misty::EditorView`. It powers the editors of [winter-term](https://github.com/taquangtrung/winter-term).
+An app built on the [misty](https://github.com/taquangtrung/misty) GUI framework needs no host code of its own: `cherry::misty` resolves misty's keys with Cherry's keymap and shows the editor as a misty widget, `cherry::misty::EditorView`. It powers the editors of [winter-term](https://github.com/taquangtrung/winter-term). A terminal app built on [tuity](https://crates.io/crates/tuity) has the same in `cherry::tuity`, with the `tuity` feature.
 
 Any other host drives the editor itself. Make an editor, open text, feed it keys, paint a view, and act on what it asks:
 
@@ -49,10 +51,11 @@ for request in editor.take_requests() {
 
 ## Crates
 
-`cherry` re-exports two crates, which an app may also depend on alone:
+`cherry` re-exports three crates, which an app may also depend on alone:
 
 - [`cherry-engine`](https://github.com/taquangtrung/cherry/tree/main/crates/cherry-engine): the editor itself, toolkit-free; everything at the top of `cherry`.
 - [`cherry-misty`](https://github.com/taquangtrung/cherry/tree/main/crates/cherry-misty): the editor on misty; `cherry::misty`, with the default `misty` feature.
+- [`cherry-tuity`](https://github.com/taquangtrung/cherry/tree/main/crates/cherry-tuity): the editor on tuity, in a terminal; `cherry::tuity`, with the `tuity` feature.
 
 ## What it has
 
@@ -77,6 +80,7 @@ for request in editor.take_requests() {
 | `cherry::keys` | Keys, multi-key sequences, and key tables, independent of any window toolkit. |
 | `cherry::markup` | Markdown conceals, per-format outlines, and Markdown writing commands. |
 | `cherry::misty` | The editor as a misty widget, misty's keys resolved by Cherry's keymap, behind the default `misty` feature. |
+| `cherry::tuity` | The editor as a tuity widget, for terminal apps, behind the `tuity` feature. |
 | `cherry::syntax` | Tree-sitter highlighting and text objects for Rust, Python, JSON, TOML, and Markdown, and TextMate highlighting of some ninety languages through syntactic (`TextMateGrammars`), behind the `syntax` feature; `syntax-json`, `syntax-markdown`, `syntax-python`, `syntax-rust`, and `syntax-toml` pick tree-sitter grammars one by one, `syntax-textmate`, on by default, the TextMate grammars. |
 
 ## License

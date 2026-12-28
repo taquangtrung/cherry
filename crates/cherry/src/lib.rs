@@ -10,9 +10,11 @@
 //! - [`misty`], with the `misty` feature (on by default): the editor as a
 //!   widget of the misty GUI framework, with misty's keys resolved by
 //!   Cherry's keymap, from the `cherry-misty` crate.
+//! - [`tuity`], with the `tuity` feature: the editor as a widget of the
+//!   tuity terminal UI library, from the `cherry-tuity` crate.
 //!
-//! An app on another toolkit, or in a terminal, turns default features
-//! off and builds no toolkit at all. The `serde` feature serializes saved
+//! An app on another toolkit turns default features
+//! off and builds no toolkit at all, or `tuity` alone. The `serde` feature serializes saved
 //! undo histories and keymap files. The [`syntax`] module, whose
 //! highlights the misty widget draws in the theme's syntax colors, comes
 //! with `syntax-textmate` (on by default: TextMate highlighting through
@@ -33,3 +35,5 @@
 pub use cherry_engine::*;
 #[cfg(feature = "misty")]
 pub use cherry_misty as misty;
+#[cfg(feature = "tuity")]
+pub use cherry_tuity as tuity;
