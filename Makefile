@@ -2,7 +2,7 @@
 # `make doc`, and the adapters' `make misty`, `make tuity`, `make facade`, and
 # `make gui-check` on every pull request and when started by hand; `make ci`
 # runs them all locally.
-.PHONY: build test lint fmt check features doc ci gui gui-check misty tuity facade publish-checks pre-publish publish clean
+.PHONY: build test lint fmt check features doc ci gui gui-check misty tuity facade publish-checks release-tree pre-publish publish clean
 
 # Each feature a host may turn on alone; `make test` covers them together.
 FEATURES := serde syntax-engine syntax-json syntax-markdown syntax-python syntax-rust syntax-textmate syntax-toml
@@ -76,22 +76,37 @@ doc:
 # Everything CI checks, in one run: a pass here is a pass there.
 ci: check test features doc misty tuity facade gui-check
 
-# Where `pre-publish` records the commit it passed on. The tree must be clean
-# to get there, so the commit names exactly what was checked.
+# Where a release is checked and published from: a fresh clone of the commit,
+# with a build directory kept between releases. It is outside this checkout so
+# that a `.cargo/config.toml` here (a patch to a local misty, say), which cargo
+# would also find from a directory inside, never reaches a release.
+RELEASE_DIR := $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/cherry-release
+RELEASE_TREE := $(RELEASE_DIR)/tree
+IN_RELEASE_TREE := cd "$(RELEASE_TREE)" && CARGO_TARGET_DIR="$(RELEASE_DIR)/target"
+
+# Where `pre-publish` records the commit it passed on, which names exactly what
+# was checked: the release tree holds nothing else.
 PRE_PUBLISH_PASSED := target/pre-publish-passed
 
-# What both `pre-publish` and `publish` check first: no uncommitted changes
-# and a version not tagged yet.
+# What both `pre-publish` and `publish` check first: no uncommitted changes,
+# which would be left out, and a version not tagged yet. `Cargo.lock` may differ,
+# as a local patch makes it: the release uses the committed one.
 publish-checks:
-	@test -z "$$(git status --porcelain)" || { echo "Commit or stash your changes first."; exit 1; }
+	@test -z "$$(git status --porcelain -- ':!Cargo.lock')" || { echo "Commit or stash your changes first."; exit 1; }
 	@! git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null || { echo "Tag v$(VERSION) exists: bump the version first."; exit 1; }
+
+release-tree: publish-checks
+	rm -rf "$(RELEASE_TREE)"
+	mkdir -p "$(RELEASE_DIR)"
+	git clone --quiet --shared . "$(RELEASE_TREE)"
 
 # Everything short of publishing: the release checks, then every published
 # crate packaged and built as crates.io would, without uploading.
-pre-publish: publish-checks
-	$(MAKE) ci
-	cargo publish --workspace --dry-run
-	git rev-parse HEAD > $(PRE_PUBLISH_PASSED)
+pre-publish: release-tree
+	$(IN_RELEASE_TREE) $(MAKE) ci
+	$(IN_RELEASE_TREE) cargo publish --workspace --locked --dry-run
+	mkdir -p $(dir $(PRE_PUBLISH_PASSED))
+	git -C "$(RELEASE_TREE)" rev-parse HEAD > $(PRE_PUBLISH_PASSED)
 	@echo "Dry run passed: Cherry $(VERSION) is ready to publish; nothing was uploaded."
 
 # Publishes every published crate to crates.io, each after the ones it
@@ -99,15 +114,15 @@ pre-publish: publish-checks
 # are skipped when `pre-publish` already passed on this commit. `cargo
 # publish` packages and verifies each crate itself before uploading. A
 # published version can be yanked but never deleted.
-publish: publish-checks
-	@if [ "$$(cat $(PRE_PUBLISH_PASSED) 2>/dev/null)" = "$$(git rev-parse HEAD)" ]; then \
+publish: release-tree
+	@if [ "$$(cat $(PRE_PUBLISH_PASSED) 2>/dev/null)" = "$$(git -C '$(RELEASE_TREE)' rev-parse HEAD)" ]; then \
 		echo "pre-publish passed on this commit: skipping the checks."; \
 	else \
-		$(MAKE) ci; \
+		$(IN_RELEASE_TREE) $(MAKE) ci; \
 	fi
 	@read -p "Publish cherry-engine, cherry-misty, cherry-tuity, and cherry $(VERSION) to crates.io? [y/N] " answer && [ "$$answer" = y ]
-	cargo publish --workspace
-	git tag -a "v$(VERSION)" -m "Cherry $(VERSION)"
+	$(IN_RELEASE_TREE) cargo publish --workspace --locked
+	git tag -a "v$(VERSION)" -m "Cherry $(VERSION)" "$$(git -C '$(RELEASE_TREE)' rev-parse HEAD)"
 	git push origin "v$(VERSION)"
 
 clean:
