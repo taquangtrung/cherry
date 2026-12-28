@@ -10,13 +10,14 @@ use crate::history::History;
 use crate::line_diff::line_edits;
 use crate::mark::{CHANGE_END_MARK, CHANGE_START_MARK, LAST_CHANGE_MARK};
 use crate::motion::first_non_blank_of_line;
+use crate::paste;
 use crate::selection::{Range, Selection};
 use crate::snippet;
 use crate::transaction::{Assoc, ChangeSet, Edit};
 use crate::view::Mode;
 
 use super::fields::join_lines;
-use super::{DocumentId, Editor, HistoryStep, ViewId};
+use super::{DocumentId, Editor, Handled, HistoryStep, ViewId};
 
 // ========================================================================
 // Editor Implementations
@@ -161,6 +162,29 @@ impl Editor {
         let start = start_of_line(self.document_of(view), below);
         let target = first_non_blank_of_line(self, view, start);
         self.set_cursor(view, target);
+    }
+
+    /// Puts `text`, pasted whole as a terminal's bracketed paste gives it,
+    /// where typing would go, as one edit: into the open prompt of `view`,
+    /// or at every cursor, in place of a visual selection or a modeless
+    /// style's selection. Line breaks are normalized as
+    /// [`Editor::open_document`] does. Neither `.` nor a macro repeats a
+    /// paste. Empty text, or a view the editor lacks, is
+    /// [`Handled::Ignored`]; a read-only document refuses it with a notice.
+    pub fn paste_text(&mut self, view: ViewId, text: &str) -> Handled {
+        if !self.views.contains_key(view) {
+            return Handled::Ignored;
+        }
+        self.command_seq += 1;
+        if self.options.editing_style.is_modeless() {
+            self.views[view].set_undo_step_command(None);
+            let history = self.history_mut(view);
+            history.end_group();
+            history.begin_group();
+        }
+        let handled = paste::paste_text(self, view, text);
+        self.scroll_to_cursor(view);
+        handled
     }
 
     /// Types `snippet`, in the syntax language servers use (`$1`,

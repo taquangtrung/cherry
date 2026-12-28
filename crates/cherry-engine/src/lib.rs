@@ -93,6 +93,8 @@
 //!   runs at each of them, as one undo step.
 //! - [`Editor::set_preedit`] shows what an input method is composing at
 //!   the cursor, laid into the line without touching the document.
+//! - [`Editor::paste_text`] takes text pasted whole, as a terminal's
+//!   bracketed paste gives it, into the prompt or at every cursor.
 //! - [`Editor::handle_mouse`] takes a host's [`MouseEvent`]s in cells:
 //!   clicks move the cursor, drags select, double and triple clicks select
 //!   a word or a line, the wheel scrolls.
@@ -172,6 +174,7 @@ mod mouse;
 mod operator;
 mod options;
 mod paint;
+mod paste;
 mod phrase;
 mod prompt;
 mod region;

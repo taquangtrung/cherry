@@ -240,7 +240,8 @@ impl Host {
                 Event::Cut => self.feed(Key::new(KeyCode::Char('x'), Mods::CTRL)),
                 Event::Paste(text) => {
                     self.clipboard.hold(text.clone());
-                    self.feed(Key::new(KeyCode::Char('v'), Mods::CTRL));
+                    self.notice.clear();
+                    self.editor.paste_text(self.view, text);
                 }
                 Event::Text(text) => {
                     for c in text.chars() {

@@ -55,9 +55,9 @@ use cherry_engine::{
 };
 use crossterm::cursor::{Hide, MoveTo, SetCursorStyle, Show};
 use crossterm::event::{
-    self, DisableMouseCapture, EnableMouseCapture, Event, KeyEvent, KeyEventKind, KeyModifiers,
-    KeyboardEnhancementFlags, MouseButton, PopKeyboardEnhancementFlags,
-    PushKeyboardEnhancementFlags,
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event, KeyEvent, KeyEventKind, KeyModifiers, KeyboardEnhancementFlags, MouseButton,
+    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use crossterm::style::{
     Attribute, Color, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
@@ -475,7 +475,10 @@ impl Host {
                     self.editor.handle_mouse(self.view, event);
                 }
             }
-            Event::FocusGained | Event::FocusLost | Event::Paste(_) => {}
+            Event::Paste(text) => {
+                self.editor.paste_text(self.view, &text);
+            }
+            Event::FocusGained | Event::FocusLost => {}
         }
         Ok(())
     }
@@ -501,6 +504,7 @@ impl TerminalGuard {
             out,
             EnterAlternateScreen,
             EnableMouseCapture,
+            EnableBracketedPaste,
             Clear(ClearType::All)
         )?;
         if terminal::supports_keyboard_enhancement().unwrap_or(false) {
@@ -815,6 +819,7 @@ fn restore_terminal() {
         SetCursorStyle::DefaultUserShape,
         Show,
         PopKeyboardEnhancementFlags,
+        DisableBracketedPaste,
         DisableMouseCapture,
         LeaveAlternateScreen
     );
