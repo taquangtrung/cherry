@@ -27,6 +27,8 @@
 //!   the sentence, or when it ends its paragraph the blanks before it on
 //!   its line; on blanks, `as` is the blanks and the sentence after them.
 //!   A count takes that many sentences.
+//! - `it` and `at` are the XML or HTML element around the cursor, see
+//!   [`super::tag_object`].
 //!
 //! In a visual mode the object becomes the selection, switching between
 //! Visual and VisualLine as the object is characters or lines. Typed
@@ -57,7 +59,7 @@ const ESCAPE: char = '\\';
 
 /// How an object typed again on a visual selection grows it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Growth {
+pub(crate) enum Growth {
     /// To the next object out that holds the selection: brackets, quotes.
     Enclosing,
     /// Past the selection's end by the next object: words, paragraphs.
@@ -75,7 +77,7 @@ pub(crate) enum Reach {
 }
 
 /// Where an object is found from: the document, a char offset, and a count.
-type Finder = dyn Fn(&Document, usize, usize) -> Option<Operand>;
+pub(crate) type Finder = dyn Fn(&Document, usize, usize) -> Option<Operand>;
 
 // ========================================================================
 // Functions
@@ -471,7 +473,7 @@ fn select_operand(cx: &mut CommandContext<'_>, operand: &Operand) {
 /// Finds an object with `find` and operates on it after an operator
 /// (cancelling the operator when there is none), or selects it in a
 /// visual mode, growing a wider selection by `growth`.
-fn select_object(cx: &mut CommandContext<'_>, find: &Finder, growth: Growth) {
+pub(crate) fn select_object(cx: &mut CommandContext<'_>, find: &Finder, growth: Growth) {
     let count = cx.count_or_one();
     let cursor = cx.editor.view_ref(cx.view).cursor();
     if !is_visual(cx.editor.view_ref(cx.view).mode()) {

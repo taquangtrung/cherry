@@ -32,6 +32,7 @@ use crate::standard;
 use crate::structure;
 use crate::substitute;
 use crate::surround;
+use crate::tag_object;
 use crate::text_motion;
 use crate::text_object;
 use crate::undo;
@@ -115,6 +116,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("around_single_quotes", "Text Object: Around Single Quotes").keys_only(),
         text_object::around_single_quote,
+    ),
+    (
+        CommandInfo::new("around_tag", "Text Object: Around Tag").keys_only(),
+        tag_object::around_tag,
     ),
     (
         CommandInfo::new("around_word", "Text Object: Around Word").keys_only(),
@@ -521,6 +526,10 @@ pub(super) const COMMANDS: &[(CommandInfo, BuiltinFn)] = &[
     (
         CommandInfo::new("inside_single_quotes", "Text Object: Inside Single Quotes").keys_only(),
         text_object::inner_single_quote,
+    ),
+    (
+        CommandInfo::new("inside_tag", "Text Object: Inside Tag").keys_only(),
+        tag_object::inner_tag,
     ),
     (
         CommandInfo::new("inside_word", "Text Object: Inside Word").keys_only(),
@@ -2567,6 +2576,10 @@ pub(super) const TEXT_OBJECT_BINDINGS: &[Binding] = &[
         keys: &["a '"],
     },
     Binding {
+        id: "around_tag",
+        keys: &["a t"],
+    },
+    Binding {
         id: "around_word",
         keys: &["a w"],
     },
@@ -2609,6 +2622,10 @@ pub(super) const TEXT_OBJECT_BINDINGS: &[Binding] = &[
     Binding {
         id: "inside_single_quotes",
         keys: &["i '"],
+    },
+    Binding {
+        id: "inside_tag",
+        keys: &["i t"],
     },
     Binding {
         id: "inside_word",

@@ -194,6 +194,7 @@ mod substitute;
 mod surround;
 #[cfg(any(feature = "syntax-engine", feature = "syntax-textmate"))]
 pub mod syntax;
+mod tag_object;
 #[cfg(test)]
 mod testing;
 mod text_motion;
