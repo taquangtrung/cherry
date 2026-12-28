@@ -350,10 +350,23 @@ impl Painter<'_> {
     }
 
     /// Paints the marker of a closed fold hiding `hidden` lines, from cell
-    /// `after` of the text, cut at the view's edges.
-    fn paint_fold_marker(&self, surface: &mut Surface, after: usize, hidden: usize) {
+    /// `after` of the text, or up to cell `before` when given, cut at the
+    /// view's edges.
+    fn paint_fold_marker(
+        &self,
+        surface: &mut Surface,
+        after: usize,
+        before: Option<usize>,
+        hidden: usize,
+    ) {
         let noun = if hidden == 1 { "line" } else { "lines" };
-        let text = format!("{FOLD_MARKER}{hidden} {noun}");
+        let mut text = format!("{FOLD_MARKER}{hidden} {noun}");
+        let mut after = after;
+        if let Some(before) = before {
+            text.push(' ');
+            after = before.saturating_sub(text.chars().count());
+            text = text.chars().take(before - after).collect();
+        }
         let visible = self.scroll_column..self.scroll_column + self.area.width;
         for (index, c) in text.chars().enumerate() {
             let x = after + index;
@@ -747,7 +760,10 @@ fn paint_view(
                     .max()
                     .unwrap_or(0);
                 let hidden = folded.end() - folded.start();
-                painter.paint_fold_marker(surface, after, hidden);
+                // A right-to-left line ends on its left.
+                let before = cells.glyphs.iter().map(|glyph| glyph.x).min();
+                let left = before.filter(|_| layout.is_aligned());
+                painter.paint_fold_marker(surface, after, left, hidden);
             }
             if let Some(index) = cells.virtual_line {
                 let virtual_lines = decorations.virtual_lines_after(document, line);
@@ -756,7 +772,7 @@ fn paint_view(
                 }
             }
         }
-        if options.indent_guides {
+        if options.indent_guides && !layout.is_aligned() {
             if guides.0 != line {
                 guides = (line, indent_guides(document, line, options));
             }

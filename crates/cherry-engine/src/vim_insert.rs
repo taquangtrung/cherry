@@ -19,7 +19,6 @@ use super::motion::{display_column, last_cursor_offset};
 use super::register::LAST_INSERTED;
 use super::view::{Mode, ReturnToInsert};
 use super::visual::{Shift, shift_line_range};
-use super::wrap::LineLayout;
 
 // ========================================================================
 // Functions
@@ -118,8 +117,8 @@ fn copy_char_from_line(cx: &mut CommandContext<'_>, below: bool) {
     let Some(text) = target.and_then(|target| document.line_text(target)) else {
         return;
     };
-    let goal = display_column(document, cx.editor.options(), cursor);
-    let index = LineLayout::new(&text, None, cx.editor.options().tab_stop()).column_at(goal);
+    let goal = display_column(cx.editor, cx.view, cursor);
+    let index = cx.editor.row_layout(cx.view, &text).column_at(goal);
     if let Some(c) = text.chars().nth(index) {
         insert_text(cx.editor, cx.view, &c.to_string());
     }

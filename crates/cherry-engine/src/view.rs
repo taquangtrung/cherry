@@ -33,7 +33,7 @@ use super::command::{CommandId, PendingChar};
 use super::completion::{AutoWait, Completion, CompletionWait};
 use super::cursors::ExtraCursors;
 use super::decoration::Decorations;
-use super::document::{Document, Position, last_line, line_count};
+use super::document::{Document, Position, last_line, line_count, start_of_line};
 use super::editor::DocumentId;
 use super::fold::Folds;
 use super::mark::JumpList;
@@ -386,6 +386,17 @@ struct ScreenRow {
     row: usize,
 }
 
+/// The chars of a line in the order a reader of the line's direction meets
+/// them on screen, where right-to-left text makes it another than the order
+/// they are written in.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ReadingOrder {
+    /// Whether the line reads from right to left.
+    pub is_rtl: bool,
+    /// The char offset each cluster in sight starts at.
+    pub offsets: Vec<usize>,
+}
+
 /// How a document lays out in a view: the options and the text width.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct TextArea<'a> {
@@ -637,6 +648,35 @@ impl<'a> TextArea<'a> {
         (line, self.layout(line, &text).locate(column))
     }
 
+    /// Whether the rows of line `line` start at the right edge.
+    fn is_aligned_right(&self, line: usize) -> bool {
+        self.options.wrap
+            && self
+                .document
+                .line_text(line)
+                .is_some_and(|text| !text.is_ascii() && self.layout(line, &text).is_aligned())
+    }
+
+    /// The char offsets of line `line` in reading order on screen (see
+    /// [`LineLayout::reading_order`]); `None` when that is the order they
+    /// are written in, or the line is too long to be laid out whole.
+    pub(crate) fn reading_order(&self, line: usize) -> Option<ReadingOrder> {
+        if self.is_long_line(line) {
+            return None;
+        }
+        let text = self.document.line_text(line)?;
+        if text.is_ascii() {
+            return None;
+        }
+        let layout = self.layout(line, &text);
+        let start = start_of_line(self.document, line);
+        let columns = layout.reading_order()?;
+        Some(ReadingOrder {
+            is_rtl: layout.is_rtl(),
+            offsets: columns.into_iter().map(|column| start + column).collect(),
+        })
+    }
+
     /// The char offset shown at text cell `x` of screen row `at`: the
     /// cluster covering the cell, else past the end of the row, the end of
     /// the line on its last row and the row's last cluster on a wrapped
@@ -654,17 +694,7 @@ impl<'a> TextArea<'a> {
         }
         let text = self.document.line_text(at.line).unwrap_or_default();
         let layout = self.layout(at.line, &text);
-        let Some(row) = layout.rows().get(at.row) else {
-            return start + text.chars().count();
-        };
-        if let Some(glyph) = row.glyph_at(x) {
-            return start + glyph.column;
-        }
-        let is_last_row = at.row + 1 == layout.rows().len();
-        match row.glyphs.last() {
-            Some(glyph) if !is_last_row => start + glyph.column,
-            Some(_) | None => start + text.chars().count(),
-        }
+        start + layout.column_in_row(at.row, x)
     }
 
     /// Whether screen row `at` shows a virtual line, not the text.
@@ -1495,10 +1525,10 @@ impl View {
         let (line, cell) = area.locate(offset);
         let width = area.width.max(1);
         let left = if options.wrap { 0 } else { self.scroll.column };
-        let x = match place {
-            RowPlace::End => left + width - 1,
-            RowPlace::Middle => left + width / 2,
-            RowPlace::Start => left,
+        let x = match (place, area.is_aligned_right(line)) {
+            (RowPlace::End, false) | (RowPlace::Start, true) => left + width - 1,
+            (RowPlace::Middle, _) => left + width / 2,
+            (RowPlace::Start, false) | (RowPlace::End, true) => left,
         };
         area.offset_in_row(
             ScreenRow {

@@ -9,7 +9,8 @@ use crate::mouse::{self, MouseEvent};
 use crate::operator::PendingOperator;
 use crate::options::{EditorOptions, ViewOptions};
 use crate::selection::Selection;
-use crate::view::{CursorPlace, Mode, RowPlace, ScreenLines, ViewRows};
+use crate::view::{CursorPlace, Mode, ReadingOrder, RowPlace, ScreenLines, ViewRows};
+use crate::wrap::LineLayout;
 
 use super::{Editor, Handled, ViewId};
 
@@ -297,6 +298,34 @@ impl Editor {
             offset,
             place,
         )
+    }
+
+    /// The layout of `text`, a line of the document of `view`, on one row:
+    /// what cell columns are counted by. A right-to-left line that fits a
+    /// view that wraps is on the right, where the view shows it.
+    pub(crate) fn row_layout<'t>(&self, view: ViewId, text: &'t str) -> LineLayout<'t> {
+        let options = self.layout_options(view);
+        let layout = LineLayout::new(text, None, options.tab_stop());
+        if !options.wrap || !layout.is_rtl() {
+            return layout;
+        }
+        let state = &self.views[view];
+        let open = &self.documents[state.document()];
+        let width = state
+            .area(&open.document, &open.decorations, &options)
+            .width;
+        layout.aligned(width)
+    }
+
+    /// The chars of line `line` in the order they read on the screen of
+    /// `view`; `None` when that is the order they are written in.
+    pub(crate) fn reading_order(&self, view: ViewId, line: usize) -> Option<ReadingOrder> {
+        let state = &self.views[view];
+        let open = &self.documents[state.document()];
+        let options = self.layout_options(view);
+        state
+            .area(&open.document, &open.decorations, &options)
+            .reading_order(line)
     }
 
     /// The lines `view` shows, a row at a time.

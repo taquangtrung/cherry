@@ -64,7 +64,7 @@ for request in editor.take_requests() {
 - Search with highlighting and a match count, as the pattern is typed.
 - Completion from open documents and from the host (a language server, snippets), with tab-stop snippets.
 - Multiple cursors, input methods, and a toolkit-free mouse API.
-- Right-to-left and mixed-direction text in visual order, and a plain-data view of the text for screen readers.
+- Right-to-left and mixed-direction text in visual order, with arrow keys that follow the screen, and a plain-data view of the text for screen readers.
 - What a host lays on the text: decorations, gutter signs, inlays, virtual lines, and conceals, carried through edits.
 - Document versions and change queues for language server sync, single-line documents for fields, and read-only documents for previews.
 - One command registry for host commands, key bindings, and user rebinding, with keymap files read through serde.

@@ -35,8 +35,11 @@
 //! direction taken from its first strong character, so `abc ابت` shows
 //! the Arabic letters right to left after `abc`. Offsets stay logical: the
 //! cursor moves through the text in the order it is written and shows on
-//! the cluster it is at, wherever that cluster is shown. A row still starts
-//! at the left edge, whatever its direction.
+//! the cluster it is at, wherever that cluster is shown. In a wrapped
+//! layout the rows of a line whose direction is right to left start at the
+//! right edge, their break indent there too, and the line's end shows left
+//! of its last cluster; a line that is not wrapped has no right edge to
+//! start at, and starts at the left one.
 //!
 //! A very long line that is not wrapped is never laid out whole: only the
 //! part in sight is ([`LineLayout::window`]), found by counting the cells of
@@ -132,6 +135,11 @@ pub(crate) struct LineLayout<'a> {
     end: usize,
     /// The cells each row after the first starts at: the break indent.
     indent: usize,
+    /// Whether the rows start at the right edge, as those of a
+    /// right-to-left line do where there is one.
+    is_aligned: bool,
+    /// Whether the line's direction is right to left.
+    is_rtl: bool,
     /// Where the line breaks when wrapping.
     mode: WrapMode,
     /// The rows, top first; never empty, as an empty line has one row.
@@ -227,6 +235,8 @@ impl<'a> LineLayout<'a> {
         let mut layout = Self {
             end: 0,
             indent,
+            is_aligned: false,
+            is_rtl: false,
             mode,
             rows: vec![Row::default()],
             text_rows: 1,
@@ -262,7 +272,64 @@ impl<'a> LineLayout<'a> {
         layout.end = column;
         layout.text_rows = layout.rows.len();
         layout.order_visually(text);
-        layout
+        match layout.wrap_width {
+            Some(width) => layout.aligned(width),
+            None => layout,
+        }
+    }
+
+    /// This layout with the rows of a right-to-left line moved to end at
+    /// cell `width`, a row wider than that left alone.
+    pub(crate) fn aligned(mut self, width: usize) -> Self {
+        if !self.is_rtl {
+            return self;
+        }
+        self.is_aligned = true;
+        for row in self.rows.iter_mut().take(self.text_rows) {
+            let start = row.glyphs.iter().map(|glyph| glyph.x).min().unwrap_or(0);
+            // The cells left of the row's first go to its other side.
+            let Some(left) = width.checked_sub(row.width) else {
+                continue;
+            };
+            for glyph in &mut row.glyphs {
+                glyph.x = glyph.x - start + left;
+            }
+            row.width = left + row.width - start;
+        }
+        self
+    }
+
+    /// Whether the rows start at the right edge and run to the left, the
+    /// line's direction being right to left.
+    pub(crate) fn is_aligned(&self) -> bool {
+        self.is_aligned
+    }
+
+    /// Whether the line's direction is right to left.
+    pub(crate) fn is_rtl(&self) -> bool {
+        self.is_rtl
+    }
+
+    /// The columns of the line's own clusters in the order a reader of the
+    /// line's direction meets them on screen, row by row; `None` when that
+    /// is the order they are written in, with no right-to-left text.
+    pub(crate) fn reading_order(&self) -> Option<Vec<usize>> {
+        let is_written_order = |row: &Row<'_>| row.glyphs.is_sorted_by_key(|glyph| glyph.x);
+        if !self.is_rtl && self.rows.iter().all(is_written_order) {
+            return None;
+        }
+        let mut columns = Vec::new();
+        for row in self.rows.iter().take(self.text_rows) {
+            let own = row.glyphs.iter().filter(|glyph| glyph.inlay.is_none());
+            let mut placed: Vec<(usize, usize)> =
+                own.map(|glyph| (glyph.x, glyph.column)).collect();
+            placed.sort_unstable();
+            if self.is_rtl {
+                placed.reverse();
+            }
+            columns.extend(placed.into_iter().map(|(_, column)| column));
+        }
+        Some(columns)
     }
 
     /// Adds `count` rows of virtual lines after the text's.
@@ -300,6 +367,8 @@ impl<'a> LineLayout<'a> {
         Self {
             end: column,
             indent: 0,
+            is_aligned: false,
+            is_rtl: false,
             mode: WrapMode::Chars,
             rows: vec![row],
             text_rows: 1,
@@ -312,8 +381,31 @@ impl<'a> LineLayout<'a> {
     /// cluster. Meant for a layout made without wrapping, whose one row is
     /// the line.
     pub(crate) fn column_at(&self, x: usize) -> usize {
-        self.rows[0]
-            .glyph_at(x)
+        self.column_in_row(0, x)
+    }
+
+    /// The char offset in the line of the cluster covering cell `x` of row
+    /// `row`, or the nearest one before the row's start. Past the row's end
+    /// (for `usize::MAX`, always) it is the end of the text laid out on the
+    /// last row, else the row's last cluster.
+    pub(crate) fn column_in_row(&self, row: usize, x: usize) -> usize {
+        let Some(cells) = self.rows.get(row) else {
+            return self.end;
+        };
+        let glyph = match self.is_aligned {
+            false => cells.glyph_at(x),
+            true if x == usize::MAX => None,
+            true => {
+                let covering = cells.glyphs.iter().find(|glyph| glyph.covers(x));
+                covering.or_else(|| cells.glyphs.first().filter(|first| x > first.x))
+            }
+        };
+        let past_end = || {
+            let is_last_row = row + 1 == self.rows.len();
+            cells.glyphs.last().filter(|_| !is_last_row)
+        };
+        glyph
+            .or_else(past_end)
             .map_or(self.end, |glyph| glyph.column)
     }
 
@@ -332,6 +424,11 @@ impl<'a> LineLayout<'a> {
             }
         }
         let row = self.text_rows.max(1) - 1;
+        if self.is_aligned {
+            let leftmost = self.rows[row].glyphs.iter().map(|glyph| glyph.x).min();
+            let x = leftmost.unwrap_or(0).saturating_sub(1);
+            return RowCell { row, x };
+        }
         let end = self.rows[row].width;
         let x = match self.wrap_width {
             Some(wrap_width) => end.min(wrap_width.saturating_sub(1)),
@@ -361,7 +458,11 @@ impl<'a> LineLayout<'a> {
             .char_indices()
             .map(|(byte, _)| info.levels[byte].number())
             .collect();
-        let base = levels.first().copied().unwrap_or(0);
+        let base = info
+            .paragraphs
+            .first()
+            .map_or(0, |paragraph| paragraph.level.number());
+        self.is_rtl = base % 2 == 1;
         for row in self.rows.iter_mut().take(self.text_rows) {
             let start = row.glyphs.iter().map(|glyph| glyph.x).min().unwrap_or(0);
             let row_levels: Vec<u8> = row
@@ -901,5 +1002,36 @@ mod tests {
         assert_eq!(shown, [(0, 0), (1, 1), (2, 2), (3, 5), (4, 4), (5, 3)]);
         assert_eq!(layout.locate(3).x, 5, "the cursor shows on its letter");
         assert_eq!(layout.column_at(3), 5, "the cell maps back to its letter");
+    }
+
+    #[test]
+    fn test_a_right_to_left_line_wraps_from_the_right_edge() {
+        let text = "\u{5d0}\u{5d1}\u{5d2}\u{5d3}\u{5d4}";
+        let layout = LineLayout::decorated(text, &[], &[], chars(4), 4);
+        let xs = |row: usize| -> Vec<usize> {
+            layout.rows()[row]
+                .glyphs
+                .iter()
+                .map(|glyph| glyph.x)
+                .collect()
+        };
+        assert_eq!(xs(0), [3, 2, 1, 0]);
+        assert_eq!(xs(1), [3], "the short row is on the right too");
+        assert_eq!(layout.locate(5), RowCell { row: 1, x: 2 }, "end of line");
+        let indented = format!("  {}", "\u{5d0}".repeat(24));
+        let wrap = wrapping(BreakIndent::Indent, WrapMode::Chars, 24);
+        let layout = LineLayout::decorated(&indented, &[], &[], wrap, 4);
+        assert_eq!(layout.rows()[1].glyphs[0].x, 21, "its indent on the right");
+        let single = LineLayout::new(text, None, 4);
+        assert_eq!(single.rows()[0].glyphs[0].x, 4, "no edge without wrapping");
+    }
+
+    #[test]
+    fn test_reading_order_follows_the_screen_only_where_it_differs() {
+        assert_eq!(LineLayout::new("a\tb", None, 4).reading_order(), None);
+        let mixed = LineLayout::new("a\u{5d0}\u{5d1}b", None, 4);
+        assert_eq!(mixed.reading_order(), Some(vec![0, 2, 1, 3]));
+        let rtl = LineLayout::new("\u{5d0}12\u{5d1}", None, 4);
+        assert_eq!(rtl.reading_order(), Some(vec![0, 2, 1, 3]));
     }
 }

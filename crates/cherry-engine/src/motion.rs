@@ -53,11 +53,9 @@ use super::editor::{Editor, ViewId};
 use super::fold::step_lines;
 use super::mark::jump_to;
 use super::operator::{MotionKind, Operator, operate};
-use super::options::EditorOptions;
 use super::request::request_submit;
 use super::screen::{move_screen_rows, swaps_rows_and_lines};
-use super::view::Mode;
-use super::wrap::LineLayout;
+use super::view::{Mode, ReadingOrder};
 
 // ========================================================================
 // Data Structures
@@ -98,7 +96,7 @@ pub(crate) fn column(cx: &mut CommandContext<'_>) {
     let cursor = cx.editor.view_ref(cx.view).cursor();
     let line = line_of(document, cursor);
     let text = document.line_text(line).unwrap_or_default();
-    let column = LineLayout::new(&text, None, cx.editor.options().tab_stop()).column_at(goal);
+    let column = cx.editor.row_layout(cx.view, &text).column_at(goal);
     let start = start_of_line(document, line);
     let target = (start + column).min(last_cursor_offset(cx.editor, cx.view, start));
     if !operate(cx, MotionKind::Exclusive, target) {
@@ -235,46 +233,97 @@ pub(crate) fn line_down(cx: &mut CommandContext<'_>) {
 
 /// Moves the cursor one character left per count, stopping at the start of
 /// its line, or going on to the end of the line before where
-/// [`EditorOptions::line_crossing_char_motions`] says.
+/// [`EditorOptions::line_crossing_char_motions`](super::options::EditorOptions::line_crossing_char_motions)
+/// says; by the order on screen where right-to-left text changes it.
 pub(crate) fn move_left(cx: &mut CommandContext<'_>) {
-    let crosses = crosses_lines(cx.editor, cx.view);
-    let document = cx.editor.document_of(cx.view);
-    let mut offset = cx.editor.view_ref(cx.view).cursor();
+    move_across(cx, false);
+}
+
+/// Moves the cursor one character right per count, stopping at the last
+/// character of its line, or after it in Insert mode, or going on to the
+/// start of the line after where
+/// [`EditorOptions::line_crossing_char_motions`](super::options::EditorOptions::line_crossing_char_motions)
+/// says; by the order on screen where right-to-left text changes it.
+pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
+    move_across(cx, true);
+}
+
+/// Moves the cursor a character right (else left) on screen per count.
+/// After an operator the way is through the text as written, since that is
+/// what the operator takes.
+fn move_across(cx: &mut CommandContext<'_>, right: bool) {
+    let (editor, view) = (&*cx.editor, cx.view);
+    let document = editor.document_of(view);
+    let crosses = crosses_lines(editor, view);
+    let by_screen = editor.view_ref(view).mode() != Mode::OperatorPending;
+    let mut offset = editor.view_ref(view).cursor();
+    let mut line = None;
+    let mut order = None;
     for _ in 0..cx.count_or_one() {
-        let start = line_start(document, offset);
-        offset = match offset > start || !crosses || start == 0 {
-            true => document.prev_grapheme_boundary(offset).max(start),
-            false => {
+        let at = line_of(document, offset);
+        if by_screen && line != Some(at) {
+            line = Some(at);
+            order = editor.reading_order(view, at);
+        }
+        let last = last_cursor_offset(editor, view, offset);
+        let stepped = match &order {
+            Some(order) => step_on_screen(order, offset, last, right),
+            None if right => {
+                (offset < last).then(|| document.next_grapheme_boundary(offset).min(last))
+            }
+            None => (offset > line_start(document, offset))
+                .then(|| document.prev_grapheme_boundary(offset)),
+        };
+        // Past a line's end is the next line, on its left when it reads
+        // from right to left.
+        let onward = right != order.as_ref().is_some_and(|order| order.is_rtl);
+        offset = match stepped {
+            Some(stepped) => stepped,
+            None if !crosses => break,
+            None if onward => {
+                let end = line_end(document, offset);
+                if end == document.len_chars() {
+                    break;
+                }
+                document.next_grapheme_boundary(end)
+            }
+            None => {
+                let start = line_start(document, offset);
+                if start == 0 {
+                    break;
+                }
                 let above = document.prev_grapheme_boundary(start);
-                last_cursor_offset(cx.editor, cx.view, above)
+                last_cursor_offset(editor, view, above)
             }
         };
     }
     finish(cx, MotionKind::Exclusive, offset);
 }
 
-/// Moves the cursor one character right per count, stopping at the last
-/// character of its line, or after it in Insert mode, or going on to the
-/// start of the line after where [`EditorOptions::line_crossing_char_motions`]
-/// says.
-pub(crate) fn move_right(cx: &mut CommandContext<'_>) {
-    let crosses = crosses_lines(cx.editor, cx.view);
-    let document = cx.editor.document_of(cx.view);
-    let mut offset = cx.editor.view_ref(cx.view).cursor();
-    for _ in 0..cx.count_or_one() {
-        let last = last_cursor_offset(cx.editor, cx.view, offset);
-        let end = line_end(document, offset);
-        offset = match offset < last || !crosses || end == document.len_chars() {
-            true => document.next_grapheme_boundary(offset).min(last),
-            false => document.next_grapheme_boundary(end),
-        };
+/// The offset a character right (else left) on screen of `offset` in a line
+/// read in `order`, whose cursor goes no further than `last`: a cluster's,
+/// or the line's end where the cursor may sit there; `None` at the edge.
+fn step_on_screen(order: &ReadingOrder, offset: usize, last: usize, right: bool) -> Option<usize> {
+    // The line's end comes after its clusters, and is `last` where the
+    // cursor may take it.
+    let mut stops = order.offsets.clone();
+    if !stops.contains(&last) {
+        stops.push(last);
     }
-    finish(cx, MotionKind::Exclusive, offset);
+    // An offset with no cluster of its own shows on the next one written.
+    let shown = stops.iter().copied().filter(|stop| *stop >= offset).min()?;
+    let index = stops.iter().position(|stop| *stop == shown)?;
+    let next = match right != order.is_rtl {
+        true => index + 1,
+        false => index.checked_sub(1)?,
+    };
+    stops.get(next).copied()
 }
 
 /// Whether the horizontal motions in `view` go on to the next line at a
-/// line's ends: where [`EditorOptions::line_crossing_char_motions`] says, and never after
-/// an operator.
+/// line's ends: where
+/// [`EditorOptions::line_crossing_char_motions`](super::options::EditorOptions::line_crossing_char_motions)
+/// says, and never after an operator.
 pub(crate) fn crosses_lines(editor: &Editor, view: ViewId) -> bool {
     editor.options().line_crossing_char_motions
         && editor.view_ref(view).mode() != Mode::OperatorPending
@@ -455,15 +504,14 @@ pub(crate) fn word_class(document: &Document, offset: usize, big: bool) -> Optio
     }
 }
 
-/// The display column, in cells, of char `offset` on its line, laid out
-/// without wrapping.
-pub(crate) fn display_column(document: &Document, options: &EditorOptions, offset: usize) -> usize {
+/// The display column, in cells, of char `offset` on its line in `view`,
+/// laid out without wrapping.
+pub(crate) fn display_column(editor: &Editor, view: ViewId, offset: usize) -> usize {
+    let document = editor.document_of(view);
     let line = line_of(document, offset);
     let text = document.line_text(line).unwrap_or_default();
     let column = offset - start_of_line(document, line);
-    LineLayout::new(&text, None, options.tab_stop())
-        .locate(column)
-        .x
+    editor.row_layout(view, &text).locate(column).x
 }
 
 /// Moves the cursor to the first non-blank character of `line`, the last
@@ -525,11 +573,11 @@ pub(crate) fn move_lines(cx: &mut CommandContext<'_>, target: impl FnOnce(usize,
     let goal = editor
         .view_ref(view)
         .goal_column()
-        .unwrap_or_else(|| display_column(document, editor.options(), cursor));
+        .unwrap_or_else(|| display_column(editor, view, cursor));
     let from = line_of(document, cursor);
     let line = target(from, last_line(document));
     let text = document.line_text(line).unwrap_or_default();
-    let column = LineLayout::new(&text, None, editor.options().tab_stop()).column_at(goal);
+    let column = editor.row_layout(view, &text).column_at(goal);
     let start = start_of_line(document, line);
     let offset = (start + column).min(last_cursor_offset(editor, view, start));
     if editor.view_ref(view).operator().is_some() && line == from {
@@ -643,7 +691,10 @@ fn prev_word_start(document: &Document, offset: usize, big: bool) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use crate::options::EditorOptions;
+    use crate::mouse::{MouseEvent, MouseEventKind};
+    use crate::options::{EditingStyle, EditorOptions};
+    use crate::paint::Surface;
+    use crate::render::render_view;
     use crate::testing::{Harness, assert_keys};
 
     /// Feeds `keys` to a harness editing `before` with lines crossed, and
@@ -837,5 +888,83 @@ mod tests {
         assert_keys("|a\nb\nc", "2d _", "|c");
         assert_keys("a\n|b", "d +", "a\n|b");
         assert_keys("a\n|b", "d -", "|");
+    }
+
+    /// Where the cursor of `harness` is painted, as `(column, row)`.
+    fn painted_cursor(harness: &Harness) -> (u16, u16) {
+        let mut surface = Surface::new(0, 0);
+        let cursor = render_view(&harness.editor, harness.view, &mut surface);
+        cursor
+            .map(|cursor| (cursor.column, cursor.row))
+            .expect("in sight")
+    }
+
+    /// A harness editing `marked` in a wrapping view 10 cells wide, with
+    /// `style`.
+    fn wrapping(marked: &str, style: EditingStyle) -> Harness {
+        let options = EditorOptions {
+            editing_style: style,
+            line_crossing_char_motions: true,
+            wrap: true,
+            ..EditorOptions::default()
+        };
+        let mut harness = Harness::with_options(marked, options);
+        harness.editor.resize_view(harness.view, 10, 4);
+        harness
+    }
+
+    #[test]
+    fn test_left_and_right_follow_the_screen_through_right_to_left_text() {
+        // Shown as "a", then the letters from the last to the first, then "b".
+        let mut harness = wrapping("|a\u{5d0}\u{5d1}\u{5d2}b", EditingStyle::Vim);
+        for cell in 1..=4 {
+            harness.keys("l");
+            assert_eq!(painted_cursor(&harness), (cell, 0));
+        }
+        harness.keys("4 h");
+        assert_eq!(painted_cursor(&harness), (0, 0));
+        harness.keys("l d l");
+        assert_eq!(
+            harness.marked(),
+            "a\u{5d0}\u{5d1}|b",
+            "an operator takes the text as written"
+        );
+    }
+
+    #[test]
+    fn test_a_right_to_left_line_is_typed_and_walked_from_the_right_edge() {
+        let mut harness = wrapping("|\u{5d0}\u{5d1}\nab", EditingStyle::Standard);
+        assert_eq!(painted_cursor(&harness), (9, 0));
+        harness.keys("<left> <left>");
+        assert_eq!(harness.marked(), "\u{5d0}\u{5d1}|\nab");
+        assert_eq!(painted_cursor(&harness), (7, 0), "the end is on the left");
+        harness.keys("<left>");
+        assert_eq!(
+            harness.marked(),
+            "\u{5d0}\u{5d1}\n|ab",
+            "on to the next line"
+        );
+        harness.keys("<left> <right>");
+        assert_eq!(harness.marked(), "\u{5d0}|\u{5d1}\nab");
+    }
+
+    #[test]
+    fn test_up_and_down_keep_the_cell_between_right_to_left_lines() {
+        let text = "\u{5d0}\u{5d1}|\u{5d2}\n\u{5d0}\u{5d1}\u{5d2}\u{5d3}\u{5d4}";
+        let mut harness = wrapping(text, EditingStyle::Vim);
+        assert_eq!(painted_cursor(&harness), (7, 0));
+        harness.keys("j");
+        assert_eq!(painted_cursor(&harness), (7, 1));
+        harness.keys("$ k");
+        assert_eq!(painted_cursor(&harness), (7, 0), "the shorter line's end");
+        harness.keys("g 0");
+        assert_eq!(painted_cursor(&harness), (9, 0));
+        let press = MouseEvent::new(MouseEventKind::Press, 0, 0);
+        harness.editor.handle_mouse(harness.view, press);
+        assert_eq!(
+            painted_cursor(&harness),
+            (7, 0),
+            "left of a line is its end"
+        );
     }
 }

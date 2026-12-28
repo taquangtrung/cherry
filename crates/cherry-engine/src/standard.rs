@@ -108,7 +108,11 @@ pub(crate) fn left_or_selection_start(cx: &mut CommandContext<'_>) {
     if range.is_empty() {
         return move_left(cx);
     }
-    cx.editor.set_cursor(cx.view, range.start());
+    let edge = match reads_from_the_right(cx) {
+        true => range.end(),
+        false => range.start(),
+    };
+    cx.editor.set_cursor(cx.view, edge);
 }
 
 /// `M-<down>`: moves the cursor's line, or the selected lines, below the
@@ -148,7 +152,11 @@ pub(crate) fn right_or_selection_end(cx: &mut CommandContext<'_>) {
     if range.is_empty() {
         return move_right(cx);
     }
-    cx.editor.set_cursor(cx.view, range.end());
+    let edge = match reads_from_the_right(cx) {
+        true => range.start(),
+        false => range.end(),
+    };
+    cx.editor.set_cursor(cx.view, edge);
 }
 
 /// `C-a`: selects the whole document, the cursor at its end.
@@ -324,6 +332,15 @@ fn shift_selected_lines(cx: &mut CommandContext<'_>, shift: Shift) {
     let from_end = cursor_from_line_end(cx);
     shift_line_range(cx.editor, cx.view, (first, last), 1, shift);
     keep_place_on_lines(cx, (first, last), from_end);
+}
+
+/// Whether the cursor's line reads from right to left, so its selection
+/// starts on the right.
+fn reads_from_the_right(cx: &CommandContext<'_>) -> bool {
+    let cursor = cx.editor.view_ref(cx.view).cursor();
+    let line = line_of(cx.editor.document_of(cx.view), cursor);
+    let order = cx.editor.reading_order(cx.view, line);
+    order.is_some_and(|order| order.is_rtl)
 }
 
 /// Runs `motion` from the cursor and selects from where the selection
@@ -597,5 +614,14 @@ mod tests {
         harness.keys("C-a X");
         assert_eq!(harness.mode(), Mode::Insert);
         assert_eq!(harness.marked(), "X|");
+    }
+
+    #[test]
+    fn test_arrows_leave_a_right_to_left_selection_at_the_side_they_point_to() {
+        let mut harness = standard("|\u{5d0}\u{5d1}\u{5d2}");
+        harness.keys("S-<left> S-<left> <left>");
+        assert_eq!(harness.marked(), "\u{5d0}\u{5d1}|\u{5d2}");
+        harness.keys("S-<left> <right>");
+        assert_eq!(harness.marked(), "\u{5d0}\u{5d1}|\u{5d2}");
     }
 }
