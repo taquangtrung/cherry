@@ -10,13 +10,16 @@
 //!   shape the editor's mode asks for.
 //! - [`EditorView`] shows one view of a Cherry
 //!   [`Editor`](cherry_engine::Editor) as a tuity widget: keys through
-//!   Cherry's keymap, pastes at the cursor, drawn in the theme's roles.
+//!   Cherry's keymap, pastes at the cursor, the mouse, and the prompt,
+//!   drawn in the theme's roles.
+//! - [`clock`] turns tuity's `Instant`s into Cherry's timestamps and back.
 //!
 //! An app drawing Cherry into a frame of its own (a prompt with a marker
 //! column, say) uses [`keys`] and [`paint`] and leaves the widget. The
 //! engine is re-exported as [`engine`], and tuity as [`tuity`], so the app's
 //! versions are the ones this crate was built against.
 
+pub mod clock;
 mod editor_view;
 pub mod keys;
 pub mod paint;
