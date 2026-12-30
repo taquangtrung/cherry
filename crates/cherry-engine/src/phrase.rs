@@ -8,6 +8,8 @@
 //! (case counts) within each line, under a selection, a search match, and
 //! a matching bracket.
 
+use regex::Regex;
+
 use super::command::CommandContext;
 use super::operator::Operand;
 use super::text_object::{Reach, word_object};
@@ -19,12 +21,24 @@ use super::visual::selection;
 // ========================================================================
 
 /// The phrases a document lights, each with its color number.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Phrases {
+    /// The phrases, in the order lit.
+    lit: Vec<LitPhrase>,
     /// The number the next phrase lit takes.
     next: u8,
-    /// The phrases and their numbers, in the order lit.
-    lit: Vec<(String, u8)>,
+}
+
+/// A phrase lit by hand.
+#[derive(Clone, Debug)]
+pub(crate) struct LitPhrase {
+    /// Its color number.
+    pub color: u8,
+    /// What finds it, compiled once as it is lit rather than on every
+    /// paint.
+    pub regex: Regex,
+    /// The phrase, as written.
+    text: String,
 }
 
 // ========================================================================
@@ -32,20 +46,25 @@ pub(crate) struct Phrases {
 // ========================================================================
 
 impl Phrases {
-    /// The phrases and their color numbers, in the order lit.
-    pub(crate) fn lit(&self) -> &[(String, u8)] {
+    /// The phrases, in the order lit.
+    pub(crate) fn lit(&self) -> &[LitPhrase] {
         &self.lit
     }
 
     /// Lights `phrase` in the next color, or takes the light off it when
-    /// lit already.
-    fn toggle(&mut self, phrase: String) {
-        if let Some(index) = self.lit.iter().position(|(lit, _)| *lit == phrase) {
+    /// lit already; an error when the phrase is too long to search for.
+    fn toggle(&mut self, phrase: String) -> Result<(), regex::Error> {
+        if let Some(index) = self.lit.iter().position(|lit| lit.text == phrase) {
             self.lit.remove(index);
-            return;
+            return Ok(());
         }
-        self.lit.push((phrase, self.next));
+        self.lit.push(LitPhrase {
+            color: self.next,
+            regex: Regex::new(&regex::escape(&phrase))?,
+            text: phrase,
+        });
         self.next = self.next.wrapping_add(1);
+        Ok(())
     }
 }
 
@@ -75,7 +94,9 @@ pub(crate) fn highlight_phrase(cx: &mut CommandContext<'_>) {
     if phrase.trim().is_empty() || phrase.contains('\n') {
         return cx.editor.error("No phrase under the cursor".to_string());
     }
-    cx.editor.phrases_mut(cx.view).toggle(phrase);
+    if cx.editor.phrases_mut(cx.view).toggle(phrase).is_err() {
+        cx.editor.error("The phrase is too long".to_string());
+    }
 }
 
 /// `M-s h u`: takes the light off every phrase.

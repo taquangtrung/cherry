@@ -144,6 +144,20 @@ impl Editor {
         completion::receive_answer(self, ticket, items);
     }
 
+    /// Chooses match `index` of the completion menu open in `view`, as
+    /// moving to it with `C-n` does: typed in a menu `C-x` opened,
+    /// highlighted in the automatic one. For a click on a match, run
+    /// `accept_completion` after. Returns whether there is such a match.
+    pub fn select_completion(&mut self, view: ViewId, index: usize) -> bool {
+        if !self.views.contains_key(view) {
+            return false;
+        }
+        completion::close_left_menu(self, view);
+        let is_selected = completion::select_match(self, view, index);
+        self.scroll_to_cursor(view);
+        is_selected
+    }
+
     /// The block comment tokens of the document `view` shows, if set.
     pub(crate) fn block_comment_tokens_of(&self, view: ViewId) -> Option<(&str, &str)> {
         self.documents[self.views[view].document()]

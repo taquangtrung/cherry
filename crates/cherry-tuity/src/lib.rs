@@ -10,20 +10,32 @@
 //!   shape the editor's mode asks for.
 //! - [`EditorView`] shows one view of a Cherry
 //!   [`Editor`](cherry_engine::Editor) as a tuity widget: keys through
-//!   Cherry's keymap, pastes at the cursor, the mouse, and the prompt,
-//!   drawn in the theme's roles.
+//!   Cherry's keymap, pastes at the cursor, the mouse, the prompt, and the
+//!   completion menu, drawn in the theme's roles.
+//! - [`EditorClipboard`] sends what the editor copies to the terminal's
+//!   clipboard.
 //! - [`clock`] turns tuity's `Instant`s into Cherry's timestamps and back.
 //!
 //! An app drawing Cherry into a frame of its own (a prompt with a marker
 //! column, say) uses [`keys`] and [`paint`] and leaves the widget. The
 //! engine is re-exported as [`engine`], and tuity as [`tuity`], so the app's
 //! versions are the ones this crate was built against.
+//!
+//! The features are the engine's: `serde` for saved undo histories and
+//! keymap files, and `syntax` (or one grammar of it, such as `syntax-rust`)
+//! or `syntax-textmate` for the engine's `syntax` module, whose highlights
+//! are drawn in the theme's colors.
 
+mod clipboard;
 pub mod clock;
+mod completion;
 mod editor_view;
 pub mod keys;
 pub mod paint;
+#[cfg(any(feature = "syntax-engine", feature = "syntax-textmate"))]
+mod syntax;
 
 pub use cherry_engine as engine;
+pub use clipboard::EditorClipboard;
 pub use editor_view::{EditorResponse, EditorView, LentEditor};
 pub use tuity;

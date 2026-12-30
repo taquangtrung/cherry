@@ -7,6 +7,7 @@
 
 use cherry_engine::keys::{Key, Timestamp, parse_key};
 use cherry_engine::{EditingStyle, Editor, EditorOptions, ViewId};
+use std::ops::Range;
 use std::time::Duration;
 
 // ========================================================================
@@ -21,8 +22,9 @@ const TEXT: &str =
 /// A text of right-to-left lines, lines mixing both directions, and tags.
 const BIDI_TEXT: &str = "\u{5d0}\u{5d1}\u{5d2} 12 \u{5d3}\nab \u{5d0}\u{5d1} cd\n\n<p>\u{5d0}<b>x</b></p>\n  \u{627}\u{644}";
 
-/// How many runs each style gets, each from its own seed.
-const RUNS: u64 = 40;
+/// The seeds of the runs each style gets, in parts: each part is a test of
+/// its own, so the parts run at once.
+const SEEDS: [Range<u64>; 4] = [0..10, 10..20, 20..30, 30..40];
 
 /// How many keys one run presses.
 const KEYS_PER_RUN: usize = 300;
@@ -223,13 +225,37 @@ fn run(
     trail
 }
 
-/// Random runs in `style` on `text` over `keys` and `phrases` never panic or
-/// lose the cursor.
+/// Random runs from every seed in `style` on `text` over `keys` and
+/// `phrases` never panic or lose the cursor.
 fn assert_survives(style: EditingStyle, text: &str, keys: &[&str], phrases: &[&str]) {
-    for seed in 0..RUNS {
+    for seed in SEEDS.into_iter().flatten() {
         let (mut editor, view) = open(style, text);
         let mut now = Timestamp::default();
         run(&mut editor, view, keys, phrases, seed, &mut now);
+    }
+}
+
+/// Undo takes back every change random runs from `seeds` made in `style`, a
+/// Vim style.
+fn assert_undone(style: EditingStyle, seeds: Range<u64>) {
+    let escape = parse_key("<esc>").expect("a key");
+    let undo = parse_key("u").expect("a key");
+    for seed in seeds {
+        let (mut editor, view) = open(style, TEXT);
+        let mut now = Timestamp::default();
+        let trail = run(&mut editor, view, VIM_KEYS, VIM_PHRASES, seed, &mut now);
+        // Out of Insert mode, a prompt, or Visual mode, back to Normal.
+        for _ in 0..3 {
+            press(&mut editor, view, escape, &mut now, &trail);
+        }
+        for _ in 0..UNDO_PRESSES {
+            press(&mut editor, view, undo, &mut now, &trail);
+        }
+        assert_eq!(
+            text(&editor, view).as_deref(),
+            Some(TEXT),
+            "{style:?} after {trail} and undo"
+        );
     }
 }
 
@@ -258,36 +284,51 @@ fn test_random_keys_in_the_standard_style_keep_the_cursor_in_the_text() {
 }
 
 #[test]
-fn test_random_vim_keys_on_right_to_left_text_keep_the_cursor_in_it() {
+fn test_random_keys_in_the_vim_style_keep_the_cursor_in_right_to_left_text() {
     assert_survives(EditingStyle::Vim, BIDI_TEXT, VIM_KEYS, VIM_PHRASES);
 }
 
 #[test]
-fn test_random_standard_keys_on_right_to_left_text_keep_the_cursor_in_it() {
+fn test_random_keys_in_the_standard_style_keep_the_cursor_in_right_to_left_text() {
     assert_survives(EditingStyle::Standard, BIDI_TEXT, STANDARD_KEYS, &[]);
 }
 
 #[test]
-fn test_undo_takes_back_every_change_random_keys_made() {
-    let escape = parse_key("<esc>").expect("a key");
-    let undo = parse_key("u").expect("a key");
-    for style in [EditingStyle::Cherry, EditingStyle::Vim] {
-        for seed in 0..RUNS {
-            let (mut editor, view) = open(style, TEXT);
-            let mut now = Timestamp::default();
-            let trail = run(&mut editor, view, VIM_KEYS, VIM_PHRASES, seed, &mut now);
-            // Out of Insert mode, a prompt, or Visual mode, back to Normal.
-            for _ in 0..3 {
-                press(&mut editor, view, escape, &mut now, &trail);
-            }
-            for _ in 0..UNDO_PRESSES {
-                press(&mut editor, view, undo, &mut now, &trail);
-            }
-            assert_eq!(
-                text(&editor, view).as_deref(),
-                Some(TEXT),
-                "{style:?} after {trail} and undo"
-            );
-        }
-    }
+fn test_undo_takes_back_random_keys_in_the_cherry_style_first_part() {
+    assert_undone(EditingStyle::Cherry, SEEDS[0].clone());
+}
+
+#[test]
+fn test_undo_takes_back_random_keys_in_the_cherry_style_second_part() {
+    assert_undone(EditingStyle::Cherry, SEEDS[1].clone());
+}
+
+#[test]
+fn test_undo_takes_back_random_keys_in_the_cherry_style_third_part() {
+    assert_undone(EditingStyle::Cherry, SEEDS[2].clone());
+}
+
+#[test]
+fn test_undo_takes_back_random_keys_in_the_cherry_style_fourth_part() {
+    assert_undone(EditingStyle::Cherry, SEEDS[3].clone());
+}
+
+#[test]
+fn test_undo_takes_back_random_keys_in_the_vim_style_first_part() {
+    assert_undone(EditingStyle::Vim, SEEDS[0].clone());
+}
+
+#[test]
+fn test_undo_takes_back_random_keys_in_the_vim_style_second_part() {
+    assert_undone(EditingStyle::Vim, SEEDS[1].clone());
+}
+
+#[test]
+fn test_undo_takes_back_random_keys_in_the_vim_style_third_part() {
+    assert_undone(EditingStyle::Vim, SEEDS[2].clone());
+}
+
+#[test]
+fn test_undo_takes_back_random_keys_in_the_vim_style_fourth_part() {
+    assert_undone(EditingStyle::Vim, SEEDS[3].clone());
 }

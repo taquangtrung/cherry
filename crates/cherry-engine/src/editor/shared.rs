@@ -23,9 +23,9 @@ impl Editor {
     /// shows, and which the cursor is on or last passed, for a status bar
     /// (`3/17`): the pattern being typed in a search prompt, else the last
     /// search while its matches are painted. `None` when there is neither,
-    /// as after `:noh`, or for a view the editor lacks. Counting scans the
-    /// document, so call it when the cursor or the pattern changes rather
-    /// than on every frame.
+    /// as after `:noh`, or for a view the editor lacks. The document is
+    /// scanned only when it or the pattern changed since the last call, so
+    /// it may be called on every frame.
     pub fn search_count(&self, view: ViewId) -> Option<SearchCount> {
         self.views.get(view)?;
         search::count_matches(self, view)

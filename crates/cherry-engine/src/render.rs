@@ -31,6 +31,7 @@ use super::highlight::{HighlightId, HighlightSpan, Highlighter};
 use super::operator::Operand;
 use super::options::EditorOptions;
 use super::paint::{Cursor, CursorShape, Layers, Style, Surface};
+use super::phrase::LitPhrase;
 use super::prompt::PromptKind;
 use super::search::{LastSearch, line_matches};
 use super::text_motion::bracket_match_within;
@@ -75,7 +76,7 @@ struct Overlays<'a> {
     /// The highlighter of the document.
     highlighter: Option<&'a dyn Highlighter>,
     /// The phrases lit by hand, with their color numbers.
-    phrases: &'a [(String, u8)],
+    phrases: &'a [LitPhrase],
     /// The pattern whose matches are marked.
     search: Option<&'a Regex>,
 }
@@ -184,16 +185,11 @@ impl<'a> Lit<'a> {
         let phrases: Vec<(usize, usize, u8)> = overlays
             .phrases
             .iter()
-            .filter_map(|(phrase, color)| {
-                let regex = Regex::new(&regex::escape(phrase)).ok()?;
-                let found = visible_matches(document, &regex, scroll.line, rows);
-                Some(
-                    found
-                        .into_iter()
-                        .map(move |(start, end)| (start, end, *color)),
-                )
+            .flat_map(|phrase| {
+                visible_matches(document, &phrase.regex, scroll.line, rows)
+                    .into_iter()
+                    .map(|(start, end)| (start, end, phrase.color))
             })
-            .flatten()
             .collect();
         let lit = options.light_occurrences && view.lights_occurrences(options.occurrence_delay);
         let occurrences = match lit {
@@ -684,7 +680,7 @@ fn paint_view(
         }
         let painter = Painter {
             area,
-            base: if line == cursor_line && y >= pinned.len() {
+            base: if options.cursor_line && line == cursor_line && y >= pinned.len() {
                 Style::CursorLine
             } else {
                 Style::Text
@@ -879,6 +875,17 @@ fn visible_matches(
     first: usize,
     count: usize,
 ) -> Vec<(usize, usize)> {
+    matches_in_lines(document, first, count, |line| line_matches(regex, line))
+}
+
+/// The char ranges `find` gives, within each line's text, for the `count`
+/// lines from `first`, as `(start, end)` offsets into `document`.
+fn matches_in_lines(
+    document: &Document,
+    first: usize,
+    count: usize,
+    find: impl Fn(&str) -> Vec<(usize, usize)>,
+) -> Vec<(usize, usize)> {
     let last = first.saturating_add(count).min(line_count(document));
     let mut matched = Vec::new();
     for line in first..last {
@@ -888,8 +895,7 @@ fn visible_matches(
         ) else {
             continue;
         };
-        let found = line_matches(regex, &text);
-        matched.extend(found.into_iter().map(|(s, e)| (start + s, start + e)));
+        matched.extend(find(&text).into_iter().map(|(s, e)| (start + s, start + e)));
     }
     matched
 }
@@ -911,10 +917,25 @@ fn lit_occurrences(
     if !is_word || text.chars().count() < MIN_LIT_CHARS {
         return Vec::new();
     }
-    let Ok(regex) = Regex::new(&format!(r"\b{}\b", regex::escape(&text))) else {
-        return Vec::new();
-    };
-    visible_matches(document, &regex, first, count)
+    matches_in_lines(document, first, count, |line| word_matches(line, &text))
+}
+
+/// The char ranges, as `(start, end)`, where `word`, made of word
+/// characters, stands whole in `line`. Found without a regular expression,
+/// whose compiling would cost more than the search on every paint.
+fn word_matches(line: &str, word: &str) -> Vec<(usize, usize)> {
+    let len = word.chars().count();
+    line.match_indices(word)
+        .filter(|(at, _)| {
+            let before = line[..*at].chars().next_back();
+            let after = line[at + word.len()..].chars().next();
+            !before.is_some_and(is_word_char) && !after.is_some_and(is_word_char)
+        })
+        .map(|(at, _)| {
+            let start = line[..at].chars().count();
+            (start, start + len)
+        })
+        .collect()
 }
 
 /// The cell columns of line `line`'s indentation guides: one at each

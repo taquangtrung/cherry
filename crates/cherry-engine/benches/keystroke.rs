@@ -1,6 +1,7 @@
 //! Benchmarks of what a user waits on: opening a large document, and one
 //! keystroke followed by the render a host makes after it, on a document
-//! of 100,000 lines and on one single line of a megabyte, and `:g` on
+//! of 100,000 lines and on one single line of a megabyte, a search in the
+//! 100,000 lines, every one of which matches, and `:g` on
 //! 10,000 lines. Run with
 //! `cargo bench -p cherry-engine`.
 
@@ -163,6 +164,63 @@ fn bench_long_line(c: &mut Criterion) {
     });
 }
 
+/// `n`, `gn`, a typed pattern, and the match count on a document whose every
+/// line matches, from the middle, and `n` for a pattern only the last line
+/// matches.
+fn bench_search(c: &mut Criterion) {
+    let text = large_text();
+    let mut surface = Surface::new(0, 0);
+    let cases = [
+        ("every line matches", "value".to_string()),
+        ("one line matches", format!("value_{} ", LINES - 1)),
+    ];
+    for (name, pattern) in cases {
+        let (mut editor, view) = open_editor(&text);
+        let mut press = |key| editor.handle_key(view, key, Timestamp::default());
+        press(key("/"));
+        for c in pattern.chars() {
+            press(Key::new(KeyCode::Char(c), Mods::NONE));
+        }
+        press(key("<cr>"));
+        c.bench_function(&format!("n then render, 100k lines, {name}"), |b| {
+            b.iter(|| {
+                editor.handle_key(view, key("n"), Timestamp::default());
+                black_box(render_view(&editor, view, &mut surface))
+            });
+        });
+    }
+    let (mut editor, view) = open_editor(&text);
+    for pressed in ["/", "v", "a", "l", "<cr>"] {
+        editor.handle_key(view, key(pressed), Timestamp::default());
+    }
+    c.bench_function("gn, 100k lines, every line matches", |b| {
+        b.iter(|| {
+            for pressed in ["g", "n", "<esc>"] {
+                black_box(editor.handle_key(view, key(pressed), Timestamp::default()));
+            }
+        });
+    });
+    c.bench_function("search_count after j or k, 100k lines", |b| {
+        let mut toggle = false;
+        b.iter(|| {
+            toggle = !toggle;
+            let pressed = key(if toggle { "j" } else { "k" });
+            editor.handle_key(view, pressed, Timestamp::default());
+            black_box(editor.search_count(view))
+        });
+    });
+    let (mut editor, view) = open_editor(&text);
+    editor.handle_key(view, key("/"), Timestamp::default());
+    let (typed, erased) = (key("v"), key("<bs>"));
+    editor.handle_key(view, typed, Timestamp::default());
+    c.bench_function("type and erase a search char, 100k lines", |b| {
+        b.iter(|| {
+            editor.handle_key(view, typed, Timestamp::default());
+            black_box(editor.handle_key(view, erased, Timestamp::default()))
+        });
+    });
+}
+
 /// `:g` over every line or every other line of a document of
 /// [`GLOBAL_LINES`] lines, each run on a fresh editor.
 fn bench_global(c: &mut Criterion) {
@@ -203,6 +261,7 @@ fn main() {
     bench_open(&mut criterion);
     bench_keystroke(&mut criterion);
     bench_long_line(&mut criterion);
+    bench_search(&mut criterion);
     bench_global(&mut criterion);
     criterion.final_summary();
 }

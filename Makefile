@@ -2,7 +2,7 @@
 # `make doc`, and the adapters' `make misty`, `make tuity`, `make facade`, and
 # `make gui-check` on every pull request and when started by hand; `make ci`
 # runs them all locally.
-.PHONY: build test lint fmt check features doc ci gui gui-check misty tuity facade publish-checks pre-publish publish clean
+.PHONY: build test lint fmt check features doc ci gui gui-check misty misty-published tuity facade publish-checks pre-publish publish clean
 
 # Each feature a host may turn on alone; `make test` covers them together.
 FEATURES := serde syntax-engine syntax-json syntax-markdown syntax-python syntax-rust syntax-textmate syntax-toml
@@ -55,12 +55,26 @@ misty:
 	cargo clippy -p cherry-misty --all-targets --all-features -- -D warnings
 	cargo test -p cherry-misty --all-features
 
+# `make misty` on the misty crates.io has, which users get, whatever
+# `.cargo/config.toml` patches it with here: run on a copy of the tree (what
+# git tracks or would, on the committed lock file) outside this directory,
+# where cargo does not read that file. The copy goes when it is done.
+misty-published:
+	@tree="$$(mktemp -d)" && trap 'rm -rf "$$tree"' EXIT && set -e; \
+	export GIT_INDEX_FILE="$$tree/index"; \
+	git read-tree HEAD; \
+	git add --all -- . ':!Cargo.lock'; \
+	git checkout-index --all --prefix="$$tree/cherry/"; \
+	unset GIT_INDEX_FILE; \
+	CARGO_TARGET_DIR="$(CURDIR)/target/misty-published" $(MAKE) -C "$$tree/cherry" misty
+
 # Cherry on tuity, a crate of its own (`cherry-tuity`), as `misty` above.
 tuity:
 	cargo fmt -p cherry-tuity --check
 	cargo clippy -p cherry-tuity --all-targets -- -D warnings
-	cargo test -p cherry-tuity
-	RUSTDOCFLAGS="-D warnings" cargo doc -p cherry-tuity --no-deps
+	cargo clippy -p cherry-tuity --all-targets --all-features -- -D warnings
+	cargo test -p cherry-tuity --all-features
+	RUSTDOCFLAGS="-D warnings" cargo doc -p cherry-tuity --no-deps --all-features
 
 # The crate apps add (`cherry`), which only re-exports: built with no
 # toolkit, as an app on another toolkit takes it, and with every feature,
@@ -89,7 +103,7 @@ publish-checks:
 # Everything short of publishing: the release checks, then every published
 # crate packaged and built as crates.io would, without uploading.
 pre-publish: publish-checks
-	$(MAKE) ci
+	$(MAKE) ci misty-published
 	cargo publish --workspace --dry-run
 	git rev-parse HEAD > $(PRE_PUBLISH_PASSED)
 	@echo "Dry run passed: Cherry $(VERSION) is ready to publish; nothing was uploaded."
@@ -103,7 +117,7 @@ publish: publish-checks
 	@if [ "$$(cat $(PRE_PUBLISH_PASSED) 2>/dev/null)" = "$$(git rev-parse HEAD)" ]; then \
 		echo "pre-publish passed on this commit: skipping the checks."; \
 	else \
-		$(MAKE) ci; \
+		$(MAKE) ci misty-published; \
 	fi
 	@read -p "Publish cherry-engine, cherry-misty, cherry-tuity, and cherry $(VERSION) to crates.io? [y/N] " answer && [ "$$answer" = y ]
 	cargo publish --workspace

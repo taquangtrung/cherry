@@ -30,7 +30,7 @@ use super::emacs;
 use super::ex;
 use super::line_edit::{LineChange, LineCommand, plan};
 use super::register::{RegisterKind, Registers};
-use super::search::{self, Direction};
+use super::search::{self, Direction, MatchCounter};
 use super::substitute;
 use super::view::{Mode, ScrollOffset};
 
@@ -180,6 +180,8 @@ pub enum PromptKind {
 /// where the view was before, to go back to, and the pattern followed.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SearchFollow {
+    /// Counts the matches of the pattern followed.
+    pub counter: MatchCounter,
     /// The pattern last followed, compiled; `None` when it is empty or does
     /// not compile.
     pub regex: Option<Regex>,

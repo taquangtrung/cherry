@@ -155,7 +155,8 @@ impl<'a> AddressContext<'a> {
         } else {
             pattern.to_string()
         };
-        let regex = compile(&pattern, CaseRule::Smart).map_err(AddressError::Message)?;
+        let case = CaseRule::from_options(self.editor.options());
+        let regex = compile(&pattern, case).map_err(AddressError::Message)?;
         let document = self.document();
         let last = last_line(document);
         let cursor = self.cursor_line.min(last);

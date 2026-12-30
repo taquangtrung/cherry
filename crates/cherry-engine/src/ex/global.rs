@@ -243,7 +243,8 @@ fn run_global(ex: &mut ExContext<'_>, invert: bool) {
     } else {
         typed
     };
-    let regex = match ex.editor.compile_pattern(&pattern, CaseRule::Smart) {
+    let case = CaseRule::from_options(ex.editor.options());
+    let regex = match ex.editor.compile_pattern(&pattern, case) {
         Ok(regex) => regex,
         Err(message) => return ex.editor.error(message),
     };

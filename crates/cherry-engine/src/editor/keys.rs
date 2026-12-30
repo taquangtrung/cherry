@@ -277,12 +277,14 @@ impl Editor {
         *state.count_mut() = None;
         *state.register_mut() = None;
         self.command_seq += 1;
+        completion::close_left_menu(self, view);
         command(&mut CommandContext {
             count,
             editor: self,
             register: None,
             view,
         });
+        completion::close_left_menu(self, view);
         self.scroll_to_cursor(view);
         Ok(())
     }
@@ -310,6 +312,7 @@ impl Editor {
                 .tick(&self.bindings.keymap().active(&layers), now);
             if let Some(resolution) = resolution {
                 self.run_resolution(view, resolution);
+                completion::close_left_menu(self, view);
                 self.scroll_to_cursor(view);
                 settled = true;
             }
@@ -446,6 +449,7 @@ impl Editor {
     /// Feeds one `key` to `view` at `now`, typed or replayed, recording it
     /// in the change being made for `.`.
     fn dispatch_key(&mut self, view: ViewId, key: Key, now: Timestamp) -> Handled {
+        completion::close_left_menu(self, view);
         repeat::begin_change(self, view);
         let handled = self.feed_key(view, key, now);
         vim_insert::return_to_insert(self, view);

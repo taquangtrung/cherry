@@ -3,6 +3,7 @@
 
 use std::ops;
 
+use crate::completion;
 use crate::decoration::LineChange;
 use crate::insert;
 use crate::mouse::{self, MouseEvent};
@@ -29,6 +30,7 @@ impl Editor {
             return Handled::Ignored;
         }
         let handled = mouse::handle_mouse(self, view, event);
+        completion::close_left_menu(self, view);
         self.scroll_to_cursor(view);
         handled
     }

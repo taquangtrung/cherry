@@ -84,6 +84,10 @@ pub struct Completion {
     anchor: usize,
     /// Every match first offered, which typing narrows the menu from.
     candidates: Vec<CompletionItem>,
+    /// Where the cursor was when the menu was last used, and the version of
+    /// the text then: a menu whose cursor or text moved on without it no
+    /// longer says what a match would replace.
+    place: MenuPlace,
     /// The matches, in the order the menu shows them.
     items: Vec<CompletionItem>,
     /// The text typed between the anchor and the cursor before a match
@@ -98,6 +102,15 @@ pub struct Completion {
     /// Whether choosing a match types it, as in a menu `C-x` opened; the
     /// automatic menu only highlights it, for `accept_completion` to type.
     typing: bool,
+}
+
+/// The cursor and the text a menu was last used at.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct MenuPlace {
+    /// The char offset of the cursor.
+    cursor: usize,
+    /// The version of the text.
+    version: Option<u64>,
 }
 
 /// One match in a completion menu.
@@ -322,6 +335,12 @@ impl Completion {
     pub(crate) fn is_stale(&self, seq: u64) -> bool {
         self.seq != seq
     }
+
+    /// Notes that the command running now in `view` used the menu.
+    fn note_use(&mut self, editor: &Editor, view: ViewId) {
+        self.place = MenuPlace::of(editor, view);
+        self.seq = editor.command_seq();
+    }
 }
 
 // ========================================================================
@@ -332,6 +351,21 @@ impl CompletionWait {
     /// Whether the wait is for the completion numbered `request`.
     pub(crate) fn is_for(&self, request: u64) -> bool {
         self.request == request
+    }
+}
+
+// ========================================================================
+// MenuPlace Implementations
+// ========================================================================
+
+impl MenuPlace {
+    /// Where the cursor of `view` and its text are now.
+    fn of(editor: &Editor, view: ViewId) -> Self {
+        let state = editor.view_ref(view);
+        Self {
+            cursor: state.cursor(),
+            version: editor.document_version(state.document()),
+        }
     }
 }
 
@@ -523,7 +557,7 @@ pub(crate) fn narrow_completion(editor: &mut Editor, view: ViewId) {
     completion.items = items;
     completion.original = typed;
     completion.selected = None;
-    completion.seq = editor.command_seq();
+    completion.note_use(editor, view);
     editor.view_mut(view).set_completion(Some(completion));
 }
 
@@ -818,6 +852,7 @@ fn open_menu(
         candidates: items.clone(),
         items,
         original: typed,
+        place: MenuPlace::of(editor, view),
         seq: editor.command_seq(),
         selected,
         typing: select_first,
@@ -904,32 +939,75 @@ pub(crate) fn receive_answer(
 /// the text first typed, and types it in a typing menu; returns whether a
 /// menu was open.
 fn step(cx: &mut CommandContext<'_>, forward: bool) -> bool {
-    let Some(mut completion) = cx.editor.view_mut(cx.view).take_completion() else {
+    let Some(completion) = cx.editor.view_mut(cx.view).take_completion() else {
         return false;
     };
     let count = completion.items.len();
-    completion.selected = match (completion.selected, forward) {
+    let selected = match (completion.selected, forward) {
         (None, true) => Some(0),
         (None, false) => Some(count - 1),
         (Some(index), true) => (index + 1 < count).then_some(index + 1),
         (Some(index), false) => index.checked_sub(1),
     };
-    let cursor = cx.editor.view_ref(cx.view).cursor();
-    match completion.selected.filter(|_| completion.typing) {
-        Some(index) => {
-            let item = completion.items[index].clone();
-            type_item(cx.editor, cx.view, completion.anchor, cursor, &item);
+    choose(cx.editor, cx.view, completion, selected);
+    true
+}
+
+/// Makes `selected` the match chosen in `completion`, the menu of `view`,
+/// or none, going back to the text first typed; in a typing menu, types it.
+fn choose(editor: &mut Editor, view: ViewId, mut completion: Completion, selected: Option<usize>) {
+    let cursor = editor.view_ref(view).cursor();
+    match selected {
+        Some(index) if completion.typing => {
+            type_item(
+                editor,
+                view,
+                completion.anchor,
+                cursor,
+                &completion.items[index],
+            );
         }
         None if completion.typing => {
-            let original = completion.original.clone();
-            replace_completed(cx.editor, cx.view, completion.anchor, cursor, &original);
-            cx.editor.view_mut(cx.view).set_snippet(None);
+            replace_completed(
+                editor,
+                view,
+                completion.anchor,
+                cursor,
+                &completion.original,
+            );
+            editor.view_mut(view).set_snippet(None);
         }
-        None => {}
+        Some(_) | None => {}
     }
-    completion.seq = cx.editor.command_seq();
-    cx.editor.view_mut(cx.view).set_completion(Some(completion));
-    true
+    completion.selected = selected;
+    completion.note_use(editor, view);
+    editor.view_mut(view).set_completion(Some(completion));
+}
+
+/// Chooses match `index` of the menu open in `view`, as stepping to it
+/// does; returns whether there is one.
+pub(crate) fn select_match(editor: &mut Editor, view: ViewId, index: usize) -> bool {
+    match editor.view_mut(view).take_completion() {
+        Some(completion) if index < completion.items.len() => {
+            choose(editor, view, completion, Some(index));
+            true
+        }
+        completion => {
+            editor.view_mut(view).set_completion(completion);
+            false
+        }
+    }
+}
+
+/// Closes the menu open in `view` when its cursor or text changed other
+/// than by using the menu: a click elsewhere, a command or an edit of the
+/// host, an edit in another view of the document.
+pub(crate) fn close_left_menu(editor: &mut Editor, view: ViewId) {
+    let here = MenuPlace::of(editor, view);
+    let state = editor.view_mut(view);
+    if state.completion().is_some_and(|menu| menu.place != here) {
+        state.take_completion();
+    }
 }
 
 /// The words of `document` that start with `prefix` and are longer, each
@@ -996,8 +1074,10 @@ fn word_start(document: &Document, cursor: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};
+    use std::time::Duration;
 
     use super::*;
+    use crate::mouse::{MouseEvent, MouseEventKind};
     use crate::options::EditorOptions;
     use crate::testing::{Harness, assert_keys};
     use crate::view::Mode;
@@ -1251,7 +1331,7 @@ mod tests {
     fn test_a_delay_holds_the_automatic_menu_until_typing_pauses_after_enough_chars() {
         let options = EditorOptions {
             auto_complete: true,
-            auto_complete_delay: std::time::Duration::from_millis(300),
+            auto_complete_delay: Duration::from_millis(300),
             auto_complete_min_chars: 3,
             ..EditorOptions::default()
         };
@@ -1445,5 +1525,78 @@ mod tests {
         harness.keys("z");
         assert_eq!(menu(&harness), None, "nothing starts with fooqz");
         assert_eq!(harness.marked(), "foobar foobaz fooqux\nfooqz|");
+    }
+
+    #[test]
+    fn test_a_menu_left_by_its_cursor_or_text_closes_and_edits_nothing() {
+        let leave: [fn(&mut Harness); 4] = [
+            |harness| {
+                let run = harness
+                    .editor
+                    .run_command(harness.view, "document_end", None);
+                run.unwrap();
+            },
+            |harness| {
+                let run = harness.editor.run_command(harness.view, "undo", None);
+                run.unwrap();
+            },
+            |harness| {
+                harness.editor.resize_view(harness.view, 20, 4);
+                let press = MouseEvent::new(MouseEventKind::Press, 2, 2);
+                harness.editor.handle_mouse(harness.view, press);
+            },
+            |harness| {
+                let edit = Edit::new(0..1, "");
+                harness.editor.apply_edits(harness.view, vec![edit]);
+            },
+        ];
+        for (index, leave) in leave.into_iter().enumerate() {
+            let mut harness = Harness::new("|fo\nfoobar foobaz\nlast");
+            harness.keys("A C-x C-n");
+            leave(&mut harness);
+            let text = |harness: &Harness| harness.marked().replace('|', "");
+            let before = text(&harness);
+            harness.keys("C-n");
+            assert!(menu(&harness).is_none(), "case {index}");
+            assert_eq!(text(&harness), before, "case {index}: C-n only moves");
+        }
+    }
+
+    #[test]
+    fn test_a_match_selected_by_its_index_is_typed_only_in_a_typing_menu() {
+        let mut harness = Harness::new("foobar foobaz\n|fo");
+        assert!(
+            !harness.editor.select_completion(harness.view, 0),
+            "no menu"
+        );
+        harness.keys("A C-x C-n");
+        assert!(
+            !harness.editor.select_completion(harness.view, 2),
+            "no match"
+        );
+        assert_eq!(harness.marked(), "foobar foobaz\nfoobar|");
+        assert!(harness.editor.select_completion(harness.view, 1));
+        assert_eq!(harness.marked(), "foobar foobaz\nfoobaz|");
+        harness.keys("C-g");
+        assert_eq!(harness.marked(), "foobar foobaz\nfo|", "the menu went on");
+
+        let options = EditorOptions {
+            auto_complete: true,
+            auto_complete_delay: Duration::ZERO,
+            ..EditorOptions::default()
+        };
+        let mut harness = Harness::with_options("foobar foobaz\n|", options);
+        harness.keys("A f o");
+        harness
+            .editor
+            .tick(Timestamp::default() + Duration::from_secs(9));
+        assert!(harness.editor.select_completion(harness.view, 1));
+        assert_eq!(harness.marked(), "foobar foobaz\nfo|", "only highlighted");
+        let run = harness
+            .editor
+            .run_command(harness.view, "accept_completion", None);
+        run.unwrap();
+        // The nearest word before the cursor is the first match.
+        assert_eq!(harness.marked(), "foobar foobaz\nfoobar|");
     }
 }

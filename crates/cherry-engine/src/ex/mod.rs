@@ -31,7 +31,8 @@
 //!   the next search.
 //! - `:set` (`:se`) changes [`EditorOptions`]: `tabstop`/`ts`,
 //!   `shiftwidth`/`sw`, `expandtab`/`et`, `wrap`, `number`/`nu`,
-//!   `autoindent`/`ai`, and `autopairs`/`ap`. A
+//!   `autoindent`/`ai`, `autopairs`/`ap`, `ignorecase`/`ic`,
+//!   `smartcase`/`scs`, `cursorline`/`cul`, and `scrolloff`/`so`. A
 //!   switch is set by name, unset with `no`, toggled with `!` or `inv`;
 //!   a number is set with `=`; `?` (or a bare number option) shows the
 //!   value in a notice. Several may follow one `:set`.
@@ -218,8 +219,12 @@ enum OptionName {
     AutoIndent,
     /// `autopairs`: type brackets and quotes in pairs.
     AutoPairs,
+    /// `cursorline`: paint the cursor's line apart.
+    CursorLine,
     /// `expandtab`: indent with spaces only.
     ExpandTab,
+    /// `ignorecase`: typed patterns match any case.
+    IgnoreCase,
     /// `incsearch`: follow a search pattern as it is typed.
     IncSearch,
     /// `matchbrackets`: paint the bracket matching the one at the cursor.
@@ -228,8 +233,12 @@ enum OptionName {
     Number,
     /// `relativenumber`: count line numbers from the cursor's line.
     RelativeNumber,
+    /// `scrolloff`: the rows kept in sight around the cursor.
+    ScrollOff,
     /// `shiftwidth`: the cells of one indent level.
     ShiftWidth,
+    /// `smartcase`: an uppercase letter makes a typed pattern exact.
+    SmartCase,
     /// `tabstop`: the cells between tab stops.
     TabStop,
     /// `textwidth`: the cells `gq` refills lines to.
@@ -291,12 +300,16 @@ impl OptionName {
         let option = match name {
             "autoindent" | "ai" => Self::AutoIndent,
             "autopairs" | "ap" => Self::AutoPairs,
+            "cursorline" | "cul" => Self::CursorLine,
             "expandtab" | "et" => Self::ExpandTab,
+            "ignorecase" | "ic" => Self::IgnoreCase,
             "incsearch" | "is" => Self::IncSearch,
             "matchbrackets" | "mb" => Self::MatchBrackets,
             "number" | "nu" => Self::Number,
             "relativenumber" | "rnu" => Self::RelativeNumber,
+            "scrolloff" | "so" => Self::ScrollOff,
             "shiftwidth" | "sw" => Self::ShiftWidth,
+            "smartcase" | "scs" => Self::SmartCase,
             "tabstop" | "ts" => Self::TabStop,
             "textwidth" | "tw" => Self::TextWidth,
             "wrap" => Self::Wrap,
@@ -310,12 +323,16 @@ impl OptionName {
         match self {
             Self::AutoIndent => "autoindent",
             Self::AutoPairs => "autopairs",
+            Self::CursorLine => "cursorline",
             Self::ExpandTab => "expandtab",
+            Self::IgnoreCase => "ignorecase",
             Self::IncSearch => "incsearch",
             Self::MatchBrackets => "matchbrackets",
             Self::Number => "number",
             Self::RelativeNumber => "relativenumber",
+            Self::ScrollOff => "scrolloff",
             Self::ShiftWidth => "shiftwidth",
+            Self::SmartCase => "smartcase",
             Self::TabStop => "tabstop",
             Self::TextWidth => "textwidth",
             Self::Wrap => "wrap",
@@ -327,29 +344,36 @@ impl OptionName {
         match self {
             Self::AutoIndent => Some(&mut options.auto_indent),
             Self::AutoPairs => Some(&mut options.auto_pairs),
+            Self::CursorLine => Some(&mut options.cursor_line),
             Self::ExpandTab => Some(&mut options.expand_tab),
+            Self::IgnoreCase => Some(&mut options.ignore_case),
             Self::IncSearch => Some(&mut options.incremental_search),
             Self::MatchBrackets => Some(&mut options.match_brackets),
             Self::Number => Some(&mut options.line_numbers),
             Self::RelativeNumber => Some(&mut options.relative_line_numbers),
+            Self::SmartCase => Some(&mut options.smart_case),
             Self::Wrap => Some(&mut options.wrap),
-            Self::ShiftWidth | Self::TabStop | Self::TextWidth => None,
+            Self::ScrollOff | Self::ShiftWidth | Self::TabStop | Self::TextWidth => None,
         }
     }
 
     /// The number this option is in `options`, or `None` for a switch.
     fn number(self, options: &mut EditorOptions) -> Option<&mut usize> {
         match self {
+            Self::ScrollOff => Some(&mut options.scroll_margin),
             Self::ShiftWidth => Some(&mut options.shift_width),
             Self::TabStop => Some(&mut options.tab_width),
             Self::TextWidth => Some(&mut options.text_width),
             Self::AutoIndent
             | Self::AutoPairs
+            | Self::CursorLine
             | Self::ExpandTab
+            | Self::IgnoreCase
             | Self::IncSearch
             | Self::MatchBrackets
             | Self::Number
             | Self::RelativeNumber
+            | Self::SmartCase
             | Self::Wrap => None,
         }
     }
@@ -733,6 +757,17 @@ mod tests {
                 "Invalid argument: et=1",
             ]
         );
+    }
+
+    #[test]
+    fn test_set_reaches_the_scroll_margin_and_the_painted_cursor_line() {
+        let mut harness = Harness::new("|a\nb\nc\nd\ne\nf\ng");
+        harness.editor.resize_view(harness.view, 3, 4);
+        harness.keys(": set SPC so=0 SPC nocul <cr> 3 j");
+        let mut surface = Surface::new(0, 0);
+        render_view(&harness.editor, harness.view, &mut surface);
+        assert_eq!(surface.row_text(0), "a  ", "no margin, so no scroll");
+        assert_eq!(surface.cell(0, 3).unwrap().style, Style::Text);
     }
 
     #[test]

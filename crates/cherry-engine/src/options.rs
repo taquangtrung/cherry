@@ -169,13 +169,24 @@ pub struct EditorOptions {
     /// Whether indenting writes spaces only; otherwise it fills with tabs
     /// as far as tab stops allow, then spaces.
     pub expand_tab: bool,
+    /// Whether the line the cursor is on paints as
+    /// [`Style::CursorLine`](crate::Style::CursorLine) rather than as other
+    /// text; on by default.
+    pub cursor_line: bool,
+    /// Whether a typed pattern (`/`, `:s`, `:g`) matches any case, as
+    /// [`smart_case`](Self::smart_case) limits it; off, it matches exactly.
+    /// On by default.
+    pub ignore_case: bool,
+    /// Whether a typed pattern with an uppercase letter matches exactly
+    /// though [`ignore_case`](Self::ignore_case) is on; on by default.
+    pub smart_case: bool,
     /// Whether typing a search pattern after `/` or `?` moves the cursor
     /// to the match it would find and paints the pattern's matches as it
     /// is typed, the cursor going back when the prompt is cancelled.
     pub incremental_search: bool,
     /// Whether a pattern typed after `/` or `?` is looked for as the text
     /// it is, so `a.b` finds only `a.b`, not a regular expression. Case
-    /// still follows smart case, and `:s` and `:g` still take regular
+    /// still follows [`ignore_case`](Self::ignore_case), and `:s` and `:g` still take regular
     /// expressions.
     pub literal_search: bool,
     /// Whether each blank cell at a level of its line's indentation, a
@@ -317,7 +328,7 @@ impl EditorOptions {
 }
 
 impl Default for EditorOptions {
-    /// The Cherry editing style, auto-indent, incremental search, and matching brackets on and
+    /// The Cherry editing style, auto-indent, incremental search, smart case, the cursor line, and matching brackets on and
     /// auto-pairs, automatic completion (after two word characters, at
     /// once, when turned on), break indent, character motions crossing lines, comment and list continuation, edge row motions, Escape dropping a prefix first, indent guides, lit occurrences (at once, when turned on), literal search, and display line motions off, a key timeout of one second for
     /// ambiguous sequences only,
@@ -337,12 +348,14 @@ impl Default for EditorOptions {
             conceal: ConcealMode::RevealCursorLine,
             continue_comments: false,
             continue_lists: false,
+            cursor_line: true,
             display_line_motions: false,
             edge_row_motions: false,
             editing_style: EditingStyle::Cherry,
             escape_drops_prefix: false,
             expand_tab: false,
             highlight_budget: DEFAULT_HIGHLIGHT_BUDGET,
+            ignore_case: true,
             incremental_search: true,
             indent_guides: false,
             key_timeout: DEFAULT_KEY_TIMEOUT,
@@ -357,6 +370,7 @@ impl Default for EditorOptions {
             scroll_margin: DEFAULT_SCROLL_MARGIN,
             shift_width: 0,
             sign_column: false,
+            smart_case: true,
             sticky_scroll: 0,
             tab_width: DEFAULT_TAB_WIDTH,
             text_width: DEFAULT_TEXT_WIDTH,

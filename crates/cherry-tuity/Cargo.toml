@@ -19,9 +19,34 @@ unreachable_pub = "warn"
 dbg_macro = "warn"
 todo = "warn"
 
+[features]
+# The engine's features, so an app on tuity needs no `cherry-engine` line of
+# its own. Serialize and Deserialize for saved undo histories and keymap
+# files.
+serde = ["cherry-engine/serde"]
+# Syntax highlighting in `EditorView` through the engine's `syntax` module,
+# colored by the theme's syntax colors, with all five bundled grammars.
+syntax = ["syntax-json", "syntax-markdown", "syntax-python", "syntax-rust", "syntax-textmate", "syntax-toml"]
+# The `syntax` module without a grammar, for one that names its own.
+syntax-engine = ["cherry-engine/syntax-engine"]
+# One bundled grammar each, the engine with it.
+syntax-json = ["syntax-engine", "cherry-engine/syntax-json"]
+syntax-markdown = ["syntax-engine", "cherry-engine/syntax-markdown"]
+syntax-python = ["syntax-engine", "cherry-engine/syntax-python"]
+syntax-rust = ["syntax-engine", "cherry-engine/syntax-rust"]
+syntax-toml = ["syntax-engine", "cherry-engine/syntax-toml"]
+# TextMate highlighting of every other language, through syntactic.
+syntax-textmate = ["cherry-engine/syntax-textmate"]
+
 [dependencies]
 cherry-engine = { workspace = true }
 tuity = { workspace = true }
 
 [dev-dependencies]
 tuity = { workspace = true, features = ["testing"] }
+
+# Its test drives the app as a user would.
+[[example]]
+name = "editor"
+required-features = ["syntax-textmate"]
+test = true

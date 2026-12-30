@@ -14,7 +14,8 @@
 //! `cat` alone and `\bcat\b` does the same. A pattern matches within the
 //! whole document, so `\n` matches a line break. Case follows smart case: a
 //! pattern with no uppercase letter (escapes like `\W` aside) matches any
-//! case, one with an uppercase letter matches exactly. `*` and `#` match
+//! case, one with an uppercase letter matches exactly; `:set nosmartcase`
+//! matches any case always, `:set noignorecase` exactly. `*` and `#` match
 //! the word whole and exactly. An empty pattern searches for the last one
 //! again. With
 //! [`EditorOptions::literal_search`](crate::EditorOptions::literal_search),
@@ -44,9 +45,12 @@
 //! [`Style::SearchMatch`](crate::Style::SearchMatch), until `:noh` hides
 //! them; the next search shows them again.
 
+mod pattern;
+mod scan;
+
 use std::ops::Range;
 
-use regex::{Regex, RegexBuilder};
+use regex::Regex;
 
 use super::command::CommandContext;
 use super::document::{Document, line_end};
@@ -57,15 +61,14 @@ use super::operator::{MotionKind, Operand, operate_on};
 use super::prompt::{self, PromptKind, SearchFollow};
 use super::view::{Mode, is_visual};
 
+pub(crate) use pattern::{CaseRule, CompiledPattern, compile, compile_cached};
+pub(crate) use scan::{MatchCounter, line_matches};
+
+use scan::{TextVersion, nearest_match, nth_match};
+
 // ========================================================================
 // Constants
 // ========================================================================
-
-/// The char that escapes the next one in a pattern.
-const ESCAPE: char = '\\';
-
-/// The most matches [`Editor::search_count`] counts before it stops.
-const MAX_SEARCH_COUNT: usize = 9999;
 
 /// The notice for searching again before any search.
 pub(crate) const NO_PREVIOUS_PATTERN: &str = "No previous search pattern";
@@ -90,17 +93,6 @@ pub(crate) enum Direction {
     Backward,
     /// Toward the end of the document.
     Forward,
-}
-
-/// How a pattern treats case.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CaseRule {
-    /// Case matches exactly.
-    Exact,
-    /// Any case.
-    Ignore,
-    /// Any case unless the pattern has an uppercase letter.
-    Smart,
 }
 
 /// The search a view shows, for a host's status bar (`/pattern`); see
@@ -128,21 +120,11 @@ pub struct SearchCount {
     pub total: usize,
 }
 
-/// A pattern compiled, kept so that compiling it again is free (`:g`
-/// running `:s` on each line).
-#[derive(Clone, Debug)]
-pub(crate) struct CompiledPattern {
-    /// Whether it was compiled ignoring case.
-    ignore_case: bool,
-    /// The pattern as typed.
-    pattern: String,
-    /// The pattern compiled.
-    regex: Regex,
-}
-
 /// The last search: its pattern, compiled, and the way it went.
 #[derive(Clone, Debug)]
 pub(crate) struct LastSearch {
+    /// Counts its matches.
+    counter: MatchCounter,
     /// The way `/` or `?` went; `n` goes the same way.
     direction: Direction,
     /// The pattern as typed.
@@ -173,6 +155,7 @@ impl LastSearch {
     /// The search for `pattern`, compiled as `regex`, going `direction`.
     pub(crate) fn new(direction: Direction, pattern: String, regex: Regex) -> Self {
         Self {
+            counter: MatchCounter::default(),
             direction,
             pattern,
             regex,
@@ -193,18 +176,6 @@ impl LastSearch {
 // ========================================================================
 // Functions
 // ========================================================================
-
-/// The char ranges of the non-empty matches of `regex` in `text`, a line.
-pub(crate) fn line_matches(regex: &Regex, text: &str) -> Vec<(usize, usize)> {
-    regex
-        .find_iter(text)
-        .filter(|found| !found.is_empty())
-        .map(|found| {
-            let start = text[..found.start()].chars().count();
-            (start, start + found.as_str().chars().count())
-        })
-        .collect()
-}
 
 /// `?`: opens a prompt for a pattern to search backward for.
 pub(crate) fn search_backward(cx: &mut CommandContext<'_>) {
@@ -290,7 +261,8 @@ pub(crate) fn search_typed(
         (false, _) => typed_pattern(cx.editor, pattern),
     };
     let cursor = cx.editor.view_ref(cx.view).cursor();
-    start_search(cx, pattern, CaseRule::Smart, direction, count, cursor);
+    let case = CaseRule::from_options(cx.editor.options());
+    start_search(cx, pattern, case, direction, count, cursor);
 }
 
 /// `#`: searches backward for the word under the cursor, whole.
@@ -311,71 +283,6 @@ fn abort(cx: &mut CommandContext<'_>, message: String) {
     }
 }
 
-/// `pattern` compiled under `case`, or why it does not compile, in one
-/// line.
-pub(crate) fn compile(pattern: &str, case: CaseRule) -> Result<Regex, String> {
-    build_regex(pattern, ignores_case(pattern, case))
-}
-
-/// `pattern` compiled under `case` as [`compile`] does, taken from `cache`
-/// when it holds the same pattern compiled the same way, else kept there.
-pub(crate) fn compile_cached(
-    cache: &mut Option<CompiledPattern>,
-    pattern: &str,
-    case: CaseRule,
-) -> Result<Regex, String> {
-    let ignore_case = ignores_case(pattern, case);
-    if let Some(cached) = cache
-        .as_ref()
-        .filter(|cached| cached.pattern == pattern && cached.ignore_case == ignore_case)
-    {
-        return Ok(cached.regex.clone());
-    }
-    let regex = build_regex(pattern, ignore_case)?;
-    *cache = Some(CompiledPattern {
-        ignore_case,
-        pattern: pattern.to_string(),
-        regex: regex.clone(),
-    });
-    Ok(regex)
-}
-
-/// `pattern` compiled, ignoring case or not, multi-line, or the notice
-/// saying why it does not parse.
-fn build_regex(pattern: &str, ignore_case: bool) -> Result<Regex, String> {
-    RegexBuilder::new(pattern)
-        .case_insensitive(ignore_case)
-        .multi_line(true)
-        .build()
-        .map_err(|err| {
-            let text = err.to_string();
-            let reason = text.lines().last().unwrap_or_default();
-            let reason = reason.trim_start_matches("error: ");
-            format!("Invalid pattern {pattern}: {reason}")
-        })
-}
-
-/// Whether `pattern` matches ignoring case under `case`.
-fn ignores_case(pattern: &str, case: CaseRule) -> bool {
-    match case {
-        CaseRule::Exact => false,
-        CaseRule::Ignore => true,
-        CaseRule::Smart => !has_uppercase(pattern),
-    }
-}
-
-/// Whether `pattern` has an uppercase letter that is not escaped.
-fn has_uppercase(pattern: &str) -> bool {
-    let mut escaped = false;
-    for c in pattern.chars() {
-        if !escaped && c.is_uppercase() {
-            return true;
-        }
-        escaped = !escaped && c == ESCAPE;
-    }
-    false
-}
-
 /// Moves to the count-th match of the last pattern going `direction` from
 /// `from`, wrapping around with a notice, as a jump and a motion.
 fn jump(cx: &mut CommandContext<'_>, direction: Direction, count: Option<usize>, from: usize) {
@@ -383,12 +290,10 @@ fn jump(cx: &mut CommandContext<'_>, direction: Direction, count: Option<usize>,
         return abort(cx, NO_PREVIOUS_PATTERN.to_string());
     };
     let document = cx.editor.document_of(cx.view);
-    let starts = match_starts(document, &last.regex);
-    if starts.is_empty() {
+    let Some((at, wrapped)) = nth_match(document, &last.regex, direction, count, from) else {
         let message = format!("Pattern not found: {}", last.pattern);
         return abort(cx, message);
-    }
-    let (at, wrapped) = nth_match(&starts, direction, count, from);
+    };
     cx.editor.set_highlight_view(Some(cx.view));
     if wrapped {
         let message = match direction {
@@ -398,36 +303,6 @@ fn jump(cx: &mut CommandContext<'_>, direction: Direction, count: Option<usize>,
         cx.editor.warn(message.to_string());
     }
     jump_to(cx, MotionKind::Exclusive, at);
-}
-
-/// The count-th of `starts`, which is not empty, going `direction` from
-/// `from`, and whether finding it wrapped past an end of the document.
-fn nth_match(
-    starts: &[usize],
-    direction: Direction,
-    count: Option<usize>,
-    from: usize,
-) -> (usize, bool) {
-    let mut at = from;
-    let mut wrapped = false;
-    for _ in 0..count.unwrap_or(1).max(1) {
-        let next = match direction {
-            Direction::Backward => starts.iter().rev().find(|start| **start < at),
-            Direction::Forward => starts.iter().find(|start| **start > at),
-        };
-        at = match (next, direction) {
-            (Some(next), _) => *next,
-            (None, Direction::Backward) => {
-                wrapped = true;
-                starts[starts.len() - 1]
-            }
-            (None, Direction::Forward) => {
-                wrapped = true;
-                starts[0]
-            }
-        };
-    }
-    (at, wrapped)
 }
 
 /// Follows the pattern typed in the search prompt of `view`, if one is
@@ -460,15 +335,17 @@ pub(crate) fn follow_prompt(editor: &mut Editor, view: ViewId) {
         None
     } else {
         let pattern = typed_pattern(editor, &text);
-        editor.compile_pattern(&pattern, CaseRule::Smart).ok()
+        let case = CaseRule::from_options(editor.options());
+        editor.compile_pattern(&pattern, case).ok()
     };
-    let starts = regex.as_ref().map_or_else(Vec::new, |regex| {
-        match_starts(editor.document_of(view), regex)
+    let target = regex.as_ref().and_then(|regex| {
+        let document = editor.document_of(view);
+        nth_match(document, regex, direction, count, origin.0).map(|(at, _)| at)
     });
-    let target = (!starts.is_empty()).then(|| nth_match(&starts, direction, count, origin.0).0);
     let state = editor.view_mut(view);
     if let Some(prompt) = state.prompt_mut() {
         *prompt.follow_mut() = SearchFollow {
+            counter: MatchCounter::default(),
             origin: Some(origin),
             pattern: Some(text),
             regex,
@@ -522,29 +399,21 @@ pub(crate) fn count_matches(editor: &Editor, view: ViewId) -> Option<SearchCount
         | PromptKind::ReplaceTo => None,
         PromptKind::SearchBackward | PromptKind::SearchForward => Some(prompt.follow()),
     });
-    let regex = match typed {
+    let (regex, counter) = match typed {
         Some(follow) if follow.pattern.is_some() => match &follow.regex {
-            Some(regex) => regex,
+            Some(regex) => (regex, &follow.counter),
             None => return Some(SearchCount::default()),
         },
-        Some(_) | None => editor.highlighted_search(view)?.regex(),
+        Some(_) | None => {
+            let last = editor.highlighted_search(view)?;
+            (&last.regex, &last.counter)
+        }
     };
-    let document = editor.document_of(view);
-    let text = document.to_string();
-    let rope = document.rope();
-    let cursor = rope.char_to_byte(state.cursor().min(document.len_chars()));
-    let mut count = SearchCount::default();
-    for found in regex.find_iter(&text) {
-        if count.total == MAX_SEARCH_COUNT {
-            count.is_capped = true;
-            break;
-        }
-        count.total += 1;
-        if found.start() <= cursor {
-            count.current = count.total;
-        }
-    }
-    Some(count)
+    let source = TextVersion {
+        document: state.document(),
+        version: editor.document_version(state.document())?,
+    };
+    Some(counter.count(regex, editor.document_of(view), source, state.cursor()))
 }
 
 /// `gn`: selects, or acts on, the match under the cursor or the next.
@@ -568,22 +437,10 @@ fn select_match(cx: &mut CommandContext<'_>, direction: Direction) {
     let (pattern, regex) = (last.pattern.clone(), last.regex.clone());
     let document = cx.editor.document_of(cx.view);
     let cursor = cx.editor.view_ref(cx.view).cursor();
-    let ranges = match_ranges(document, &regex);
     let mode = cx.editor.view_ref(cx.view).mode();
     // A selection already reaching a match's end goes on to the next one.
     let past = usize::from(is_visual(mode));
-    let found = match direction {
-        Direction::Backward => ranges
-            .iter()
-            .rev()
-            .find(|range| range.start + past <= cursor)
-            .or(ranges.last()),
-        Direction::Forward => ranges
-            .iter()
-            .find(|range| range.end > cursor + past)
-            .or(ranges.first()),
-    };
-    let Some(found) = found.cloned() else {
+    let Some(found) = nearest_match(document, &regex, direction, cursor, past) else {
         return abort(cx, format!("Pattern not found: {pattern}"));
     };
     let last_char = document.prev_grapheme_boundary(found.end);
@@ -600,27 +457,6 @@ fn select_match(cx: &mut CommandContext<'_>, direction: Direction) {
     cx.editor.set_mode(cx.view, Mode::Visual);
     cx.editor.set_visual_anchor(cx.view, found.start);
     cx.editor.set_cursor(cx.view, last_char);
-}
-
-/// The char ranges of the non-empty matches of `regex` in `document`.
-fn match_ranges(document: &Document, regex: &Regex) -> Vec<Range<usize>> {
-    let text = document.to_string();
-    let rope = document.rope();
-    regex
-        .find_iter(&text)
-        .filter(|found| !found.is_empty())
-        .map(|found| rope.byte_to_char(found.start())..rope.byte_to_char(found.end()))
-        .collect()
-}
-
-/// The char offsets where the matches of `regex` in `document` start.
-fn match_starts(document: &Document, regex: &Regex) -> Vec<usize> {
-    let text = document.to_string();
-    let rope = document.rope();
-    regex
-        .find_iter(&text)
-        .map(|found| rope.byte_to_char(found.start()))
-        .collect()
 }
 
 /// Searches for the last pattern again, the other way when `reverse`.
@@ -707,6 +543,7 @@ pub(crate) fn word_at(document: &Document, cursor: usize) -> Option<Range<usize>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::line_of;
     use crate::options::EditorOptions;
     use crate::paint::{Style, Surface};
     use crate::render::{render_prompt, render_view};
@@ -784,6 +621,65 @@ mod tests {
         assert_eq!(harness.marked(), "ab |ab ab");
         harness.keys("N");
         assert_eq!(harness.marked(), "ab ab |ab");
+    }
+
+    #[test]
+    fn test_a_count_past_the_last_match_goes_around_as_many_times_as_it_takes() {
+        // `/` lands on the second of the three; é keeps char and byte
+        // offsets apart.
+        assert_keys("|x é x x", "/ x <cr> 4 n", "x é x |x");
+        assert_keys("|x é x x", "/ x <cr> 5 n", "|x é x x");
+        assert_keys("|x é x x", "/ x <cr> 4 N", "|x é x x");
+        assert_keys("x é |x x", "? x <cr> n", "x é x |x");
+        assert_keys("x é x |x", "2 ? x <cr>", "|x é x x");
+        assert_keys("é |x é", "/ x <cr>", "é |x é");
+    }
+
+    #[test]
+    fn test_a_search_from_far_down_finds_what_one_from_the_top_would() {
+        let text: String = (0..3000).map(|line| format!("é{line}\n")).collect();
+        let line_after = |keys: &str| {
+            let mut harness = Harness::new(&format!("|{text}"));
+            harness.keys(keys);
+            let cursor = harness.editor.view(harness.view).unwrap().cursor();
+            line_of(harness.editor.document_of(harness.view), cursor)
+        };
+        // Within the lines first looked in, past them, and around the end.
+        assert_eq!(line_after("2 5 0 1 G ? é 2 4 9 0 <cr>"), 2490);
+        assert_eq!(line_after("2 5 0 1 G ? é 7 <cr>"), 799);
+        assert_eq!(line_after("2 5 0 1 G ? é 7 $ <cr>"), 7);
+        assert_eq!(line_after("2 5 0 1 G / é 7 $ <cr>"), 7);
+        assert_eq!(line_after("2 5 0 1 G 2 / é 2 9 9 <cr>"), 2991);
+    }
+
+    #[test]
+    fn test_a_pattern_across_lines_matches_as_it_does_from_the_top() {
+        // From the top the matches are lines 1-2 and 3-4, never 2-3.
+        assert_keys("a\n|a\na\na\nb", "/ a \\ n a <cr>", "a\na\n|a\na\nb");
+        assert_keys("a\na\na\n|a\nb", "? a \\ s a <cr>", "a\na\n|a\na\nb");
+        assert_keys("|b\nab", "/ \\ A a <cr>", "|b\nab");
+        assert_keys("|b\nab", "d / [ ^ b ] a <cr>", "|\nab");
+    }
+
+    #[test]
+    fn test_gn_and_g_n_reach_the_match_at_the_cursor_and_wrap() {
+        assert_keys("é ab |ab ab", "/ zz <cr> / ab <cr> g g d g n", "é | ab ab");
+        assert_keys("|é ab é ab é", "/ ab <cr> $ d g n", "é | é ab é");
+        assert_keys("|é ab é ab é", "/ ab <cr> $ d g N", "é ab é | é");
+        assert_keys("|é ab é ab é", "/ ab <cr> g g d g N", "é ab é | é");
+    }
+
+    #[test]
+    fn test_case_options_change_how_a_typed_pattern_matches() {
+        let find = |set: &str, pattern: &str| {
+            let mut harness = Harness::new("|- AB ab Ab");
+            harness.keys(&format!(": set SPC {set} <cr> / {pattern} <cr>"));
+            harness.editor.view(harness.view).unwrap().cursor()
+        };
+        assert_eq!(find("scs", "ab"), 2, "any case");
+        assert_eq!(find("scs", "Ab"), 8, "an uppercase letter is exact");
+        assert_eq!(find("noscs", "Ab"), 2, "smart case off: any case");
+        assert_eq!(find("noic", "ab"), 5, "exactly");
     }
 
     #[test]
@@ -905,20 +801,6 @@ mod tests {
     }
 
     #[test]
-    fn test_a_cached_pattern_is_reused_only_under_the_same_case_rule() {
-        let mut cache = None;
-        let smart = compile_cached(&mut cache, "ab", CaseRule::Smart).unwrap();
-        assert!(smart.is_match("AB"));
-        let again = compile_cached(&mut cache, "ab", CaseRule::Ignore).unwrap();
-        assert!(again.is_match("AB"), "the same pattern ignoring case");
-        let exact = compile_cached(&mut cache, "ab", CaseRule::Exact).unwrap();
-        assert!(!exact.is_match("AB"));
-        let other = compile_cached(&mut cache, "cd", CaseRule::Exact).unwrap();
-        assert!(other.is_match("cd") && !other.is_match("ab"));
-        assert!(compile_cached(&mut cache, "(", CaseRule::Exact).is_err());
-    }
-
-    #[test]
     fn test_typing_a_search_moves_to_its_match_and_escape_goes_back() {
         let mut harness = Harness::new("|one two\nthree two");
         harness.keys("/ t w");
@@ -1006,6 +888,10 @@ mod tests {
         assert_eq!(count(&harness), Some((2, 3)));
         harness.keys("n n");
         assert_eq!(count(&harness), Some((1, 3)), "wrapped to the first");
+        harness.keys("x");
+        assert_eq!(count(&harness), Some((0, 2)), "counted again once edited");
+        harness.keys("u");
+        assert_eq!(count(&harness), Some((1, 3)));
         harness.keys("/ b");
         assert_eq!(count(&harness), Some((1, 3)), "the pattern being typed");
         harness.keys("x");

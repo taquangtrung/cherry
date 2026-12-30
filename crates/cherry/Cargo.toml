@@ -33,19 +33,19 @@ misty = ["dep:cherry-misty"]
 # Serialize and Deserialize for saved undo histories and keymap files.
 serde = ["cherry-engine/serde"]
 # Tree-sitter highlighting and structural text objects (the `syntax`
-# module), with all five bundled grammars; on misty, drawn in the theme's
-# syntax colors.
+# module), with all five bundled grammars; on misty and tuity, drawn in the
+# theme's syntax colors.
 syntax = ["syntax-json", "syntax-markdown", "syntax-python", "syntax-rust", "syntax-textmate", "syntax-toml"]
 # The `syntax` module without a grammar, for one that names its own.
-syntax-engine = ["cherry-engine/syntax-engine", "cherry-misty?/syntax-engine"]
+syntax-engine = ["cherry-engine/syntax-engine", "cherry-misty?/syntax-engine", "cherry-tuity?/syntax-engine"]
 # One bundled grammar each, the engine with it.
-syntax-json = ["syntax-engine", "cherry-engine/syntax-json", "cherry-misty?/syntax-json"]
-syntax-markdown = ["syntax-engine", "cherry-engine/syntax-markdown", "cherry-misty?/syntax-markdown"]
-syntax-python = ["syntax-engine", "cherry-engine/syntax-python", "cherry-misty?/syntax-python"]
-syntax-rust = ["syntax-engine", "cherry-engine/syntax-rust", "cherry-misty?/syntax-rust"]
-syntax-toml = ["syntax-engine", "cherry-engine/syntax-toml", "cherry-misty?/syntax-toml"]
+syntax-json = ["syntax-engine", "cherry-engine/syntax-json", "cherry-misty?/syntax-json", "cherry-tuity?/syntax-json"]
+syntax-markdown = ["syntax-engine", "cherry-engine/syntax-markdown", "cherry-misty?/syntax-markdown", "cherry-tuity?/syntax-markdown"]
+syntax-python = ["syntax-engine", "cherry-engine/syntax-python", "cherry-misty?/syntax-python", "cherry-tuity?/syntax-python"]
+syntax-rust = ["syntax-engine", "cherry-engine/syntax-rust", "cherry-misty?/syntax-rust", "cherry-tuity?/syntax-rust"]
+syntax-toml = ["syntax-engine", "cherry-engine/syntax-toml", "cherry-misty?/syntax-toml", "cherry-tuity?/syntax-toml"]
 # TextMate highlighting of every other language, through syntactic.
-syntax-textmate = ["cherry-engine/syntax-textmate", "cherry-misty?/syntax-textmate"]
+syntax-textmate = ["cherry-engine/syntax-textmate", "cherry-misty?/syntax-textmate", "cherry-tuity?/syntax-textmate"]
 # Cherry on the tuity terminal UI library, as `cherry::tuity`.
 tuity = ["dep:cherry-tuity"]
 

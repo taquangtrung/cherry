@@ -147,7 +147,7 @@ pub(crate) fn repeat_substitute(cx: &mut CommandContext<'_>) {
             .error("No previous substitute regular expression".to_string());
     };
     let substitution = Substitution {
-        case: CaseRule::Smart,
+        case: CaseRule::from_options(cx.editor.options()),
         confirm: false,
         global: false,
         ..last.clone()
@@ -158,7 +158,8 @@ pub(crate) fn repeat_substitute(cx: &mut CommandContext<'_>) {
 /// `:s`: replaces matches on the range's lines, as the module
 /// documentation describes.
 pub(crate) fn substitute(ex: &mut ExContext<'_>) {
-    let mut substitution = match parse_substitution(ex.args) {
+    let case = CaseRule::from_options(ex.editor.options());
+    let mut substitution = match parse_substitution(ex.args, case) {
         Ok(substitution) => substitution,
         Err(message) => return ex.editor.error(message),
     };
@@ -256,7 +257,7 @@ pub(crate) fn query_replace_literal(editor: &mut Editor, view: ViewId, from: &st
         return;
     }
     let substitution = Substitution {
-        case: CaseRule::Smart,
+        case: CaseRule::from_options(editor.options()),
         confirm: true,
         global: true,
         pattern: regex::escape(from),
@@ -486,13 +487,14 @@ fn split_fields(args: &str) -> Result<Vec<String>, String> {
     Ok(fields)
 }
 
-/// `args`, what follows `:s`, as a substitution.
-fn parse_substitution(args: &str) -> Result<Substitution, String> {
+/// `args`, what follows `:s`, as a substitution, its pattern matched under
+/// `case` unless a flag says otherwise.
+fn parse_substitution(args: &str, case: CaseRule) -> Result<Substitution, String> {
     let mut fields = split_fields(args)?.into_iter();
     let pattern = fields.next().unwrap_or_default();
     let replacement = expand_replacement(&fields.next().unwrap_or_default());
     let mut substitution = Substitution {
-        case: CaseRule::Smart,
+        case,
         confirm: false,
         global: false,
         pattern,
